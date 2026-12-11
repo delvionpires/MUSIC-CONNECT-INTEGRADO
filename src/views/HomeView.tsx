@@ -9,7 +9,6 @@ import {
   ArrowRight,
   Bell,
   RefreshCw,
-  Star,
   Check,
   AlertCircle,
   AlertTriangle,
@@ -643,23 +642,17 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
   };
 
   return (
-    <div className="space-y-6 pb-12">
-      {/* Welcome Banner (Linear / Apple SaaS Style) */}
-      <section
-        aria-label="Boas-vindas"
-        className="bg-gradient-to-br from-slate-900 via-[#0B1120] to-[#070B16] dark:from-[#0B1120] dark:via-[#080D1A] dark:to-[#060911] border border-slate-800 dark:border-white/10 rounded-2xl p-6 sm:p-7 text-white shadow-sm relative overflow-hidden"
-      >
-        <div className="relative z-10 max-w-2xl space-y-2">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-blue-500/20 text-blue-400 border border-blue-500/30">
-            <Volume2 size={13} />
-            <span style={{ color: '#ffffff' }} className="text-white">Saudações!</span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-            Graça e Paz, {userProfile?.displayName || 'Membro'}!
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-xl">
-            Bem-vindo ao <strong>MAVN Music Connect</strong>. Visualize suas escalas, consulte os repertórios do próximo culto, estude cifras e acesse os devocionais da equipe.
+    <div className="workspace-dashboard space-y-6 pb-6">
+      <section aria-labelledby="dashboard-title" className="dashboard-welcome">
+        <div className="dashboard-record" aria-hidden="true"><Music size={34} /></div>
+        <div className="dashboard-welcome-copy">
+          <p className="dashboard-date">
+            {new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}
           </p>
+          <h1 id="dashboard-title">Graça e Paz, {userProfile?.displayName || 'Membro'}!</h1>
+          <button type="button" className="dashboard-agenda" onClick={() => onNavigate('schedules')}>
+            <Calendar size={17} /> Ver agenda <ArrowRight size={16} />
+          </button>
         </div>
       </section>
 
@@ -667,13 +660,13 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
       {upcomingVolunteerSchedule && upcomingVolunteerEvent && (
         <section
           aria-label="Minha Próxima Escala"
-          className="bg-white dark:bg-[#0c1322] border border-blue-500/30 rounded-2xl p-5 sm:p-6 shadow-xs transition-all animate-in fade-in"
+          className="dashboard-next p-5 sm:p-6"
         >
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-0.5 bg-blue-600/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 text-xs font-bold uppercase tracking-wider rounded-md border border-blue-500/30 flex items-center gap-1">
-                  <Star size={12} className="fill-current" />
+                <span className="dashboard-section-label flex items-center gap-1.5">
+                  <Calendar size={14} />
                   <span>Sua Próxima Escala</span>
                 </span>
                 <span
@@ -689,7 +682,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                 </span>
               </div>
 
-              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100">
+              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
                 {upcomingVolunteerEvent.title}
               </h2>
 
@@ -775,55 +768,47 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
             id: 'schedules',
             title: 'Escalas & Cultos',
             subtitle: 'Consulte escalas e confirme presença',
-            badge: weekEvents.length > 0 ? `${weekEvents.length} nesta semana` : 'Agendadas',
+            badge: weekEvents.length > 0 ? `${weekEvents.length} nesta semana` : null,
             badgeColor: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
             icon: <Calendar size={20} />,
             iconBg: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20',
-            borderColor: 'hover:border-blue-500/40',
             action: () => onNavigate('schedules'),
           },
           {
             id: 'repertoires',
             title: 'Repertórios',
             subtitle: 'Músicas e cifras oficiais por culto',
-            badge: 'Setlists',
-            badgeColor: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20',
+
             icon: <Music size={20} />,
             iconBg: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20',
-            borderColor: 'hover:border-indigo-500/40',
             action: () => onNavigate('repertoires'),
           },
           {
             id: 'songs',
             title: 'Biblioteca de Músicas',
             subtitle: 'Acervo geral, tons e links YouTube',
-            badge: 'Acervo',
-            badgeColor: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20',
+
             icon: <FileText size={20} />,
             iconBg: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20',
-            borderColor: 'hover:border-slate-500/40',
             action: () => onNavigate('songs'),
           },
           {
             id: 'devotionals',
             title: 'Devocionais',
             subtitle: 'Palavra bíblica, edificação e reflexões',
-            badge: 'Edificação',
-            badgeColor: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+
             icon: <BookOpen size={20} />,
             iconBg: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20',
-            borderColor: 'hover:border-emerald-500/40',
             action: () => onNavigate('devotionals'),
           },
           {
             id: 'announcements',
             title: 'Mural de Avisos',
             subtitle: 'Comunicados e orientações do ministério',
-            badge: urgentAnnouncementsCount > 0 ? `${urgentAnnouncementsCount} urgente${urgentAnnouncementsCount > 1 ? 's' : ''}` : 'Atualizados',
+            badge: urgentAnnouncementsCount > 0 ? `${urgentAnnouncementsCount} urgente${urgentAnnouncementsCount > 1 ? 's' : ''}` : null,
             badgeColor: urgentAnnouncementsCount > 0 ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20' : 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20',
             icon: <Clock size={20} />,
             iconBg: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20',
-            borderColor: 'hover:border-rose-500/40',
             action: () => onNavigate('announcements'),
           },
           {
@@ -834,18 +819,16 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
             badgeColor: pendingTasksCount > 0 ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
             icon: <ListTodo size={20} />,
             iconBg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20',
-            borderColor: 'hover:border-amber-500/40',
             action: () => onNavigate('tasks'),
           },
           {
             id: 'birthdays',
             title: 'Aniversariantes',
             subtitle: `Comemorações e aniversários em ${currentMonthName}`,
-            badge: birthdayMembers.length > 0 ? `${birthdayMembers.length} no mês` : 'Celebração',
+            badge: birthdayMembers.length > 0 ? `${birthdayMembers.length} no mês` : null,
             badgeColor: 'bg-pink-500/10 text-pink-600 dark:text-pink-400 border-pink-500/20',
             icon: <Cake size={20} />,
             iconBg: 'bg-pink-500/10 text-pink-600 dark:text-pink-400 border border-pink-500/20',
-            borderColor: 'hover:border-pink-500/40',
             action: () => setBirthdayModalOpen(true),
           },
           ...(isAdmin || isLeadership
@@ -854,22 +837,18 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                   id: 'attendance',
                   title: 'Relatório de Presença',
                   subtitle: 'Assiduidade, presenças e trocas abertas',
-                  badge: 'Liderança',
-                  badgeColor: 'bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-500/20',
+
                   icon: <UserCheck size={20} />,
                   iconBg: 'bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20',
-                  borderColor: 'hover:border-teal-500/40',
                   action: () => onNavigate('attendance'),
                 },
                 {
                   id: 'admin',
                   title: 'Administração & Equipe',
                   subtitle: 'Funções oficiais, membros e escalas',
-                  badge: 'Gestão',
-                  badgeColor: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
+
                   icon: <Shield size={20} />,
                   iconBg: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20',
-                  borderColor: 'hover:border-blue-500/40',
                   action: () => onNavigate('admin'),
                 },
               ]
@@ -878,36 +857,25 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
             id: 'help',
             title: 'Ajuda & Orientações',
             subtitle: 'Regras, manual do voluntário e contatos',
-            badge: 'Orientações',
-            badgeColor: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20',
+
             icon: <HelpCircle size={20} />,
             iconBg: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20',
-            borderColor: 'hover:border-slate-500/40',
             action: () => onNavigate('help'),
           },
         ];
 
         return (
           <section aria-label="Menu Principal do Ministério" className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <span>Acessos Rápidos</span>
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Navegue com facilidade pelas principais ferramentas do ministério.
-                </p>
-              </div>
-            </div>
+            <h2 className="dashboard-heading">Acessos rápidos</h2>
 
             {/* Grid de Botões / Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
               {menuGridButtons.map((btn) => (
                 <button
                   key={btn.id}
                   type="button"
                   onClick={btn.action}
-                  className={`group relative p-4 rounded-2xl bg-white dark:bg-[#0c1322] border border-slate-200/80 dark:border-slate-800/80 shadow-2xs hover:shadow-xs transition-all duration-150 text-left flex flex-col justify-between min-h-[135px] focus:outline-hidden focus:ring-2 focus:ring-blue-500/40 cursor-pointer ${btn.borderColor}`}
+                  className="dashboard-tile group"
                 >
                   <div className="flex items-start justify-between gap-2 w-full">
                     <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${btn.iconBg}`}>
@@ -921,8 +889,8 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                   </div>
 
                   <div className="mt-3 space-y-0.5 w-full">
-                    <h3 className="font-semibold text-xs sm:text-sm text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                      {btn.title}
+                    <h3 className="dashboard-tile-title">
+                      {btn.title} <ArrowRight aria-hidden="true" size={14} className="dashboard-tile-arrow" />
                     </h3>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-snug">
                       {btn.subtitle}

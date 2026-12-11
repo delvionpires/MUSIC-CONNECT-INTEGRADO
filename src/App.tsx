@@ -100,13 +100,13 @@ function MainApp({ controls }: { controls: React.ReactNode }) {
       <OfflineStatusBanner />
 
       {/* Desktop Sidebar (Linear / Notion style) */}
-      <div className="hidden md:block">
+      <div className="hidden md:block print:hidden">
         <Sidebar currentTab={currentTab} onSelectTab={handleSelectTab} />
       </div>
 
       {/* Main Content Area with sidebar offset on desktop */}
       <div className="md:pl-64 flex flex-col flex-1 min-w-0">
-        <div className="flex justify-between items-center px-5 py-2 text-xs bg-blue-950 text-white print:hidden">
+        <div className="flex justify-between items-center px-5 py-2 text-xs workspace-context print:hidden">
           <span>
             {user.uid === "demo"
               ? "Demonstração · alterações temporárias"
@@ -127,7 +127,7 @@ function MainApp({ controls }: { controls: React.ReactNode }) {
           canGoBack={history.length > 1 || currentTab !== "home"}
         />
 
-        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-12">
+        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-10 md:py-7">
           <React.Suspense fallback={<p role="status">Carregando…</p>}>
             {currentTab === "home" && <HomeView onNavigate={handleSelectTab} />}
             {currentTab === "schedules" && <SchedulesView />}

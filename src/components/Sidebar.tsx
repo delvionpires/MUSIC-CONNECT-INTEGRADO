@@ -13,33 +13,34 @@ import {
   Sun,
   LogOut,
   User,
-  Sparkles,
   ChevronRight,
   WifiOff,
   Download,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { getRoleDisplayName } from '../utils/permissions';
-import { NavTab } from './Navbar';
+import type { NavTab } from './Navbar';
 import { UserProfileModal } from './UserProfileModal';
-import { MemberUnavailabilityModal } from './MemberUnavailabilityModal';
 import { useOfflineSync } from '../hooks/useOfflineSync';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
 interface SidebarProps {
   currentTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
+  onClose?: () => void;
+  onOpenProfile?: () => void;
+  onOpenAvailability?: () => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab, onClose, onOpenProfile, onOpenAvailability }) => {
   const { userProfile, signOutUser, isAdmin, isLeadership } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const { isOffline } = useOfflineSync();
   const { isInstallable, install } = usePWAInstall();
 
   const [profileModalOpen, setProfileModalOpen] = useState(false);
-  const [unavailModalOpen, setUnavailModalOpen] = useState(false);
 
   interface NavItem {
     id: NavTab;
@@ -52,8 +53,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab }) => 
     {
       title: 'Principal',
       items: [
-        { id: 'devotionals', label: 'Devocionais', icon: BookOpen },
         { id: 'home', label: 'Início', icon: LayoutDashboard },
+        { id: 'devotionals', label: 'Devocionais', icon: BookOpen },
         { id: 'announcements', label: 'Avisos da Equipe', icon: Clock },
       ],
     },
@@ -82,9 +83,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab }) => 
 
   return (
     <>
-      <aside className="w-64 bg-slate-900 dark:bg-[#070b14] border-r border-slate-800/80 text-slate-300 flex flex-col h-screen fixed inset-y-0 left-0 z-30 select-none transition-colors sidebar-watermark-glow">
+      <aside className={`workspace-sidebar flex flex-col ${onClose ? 'h-full' : 'fixed inset-y-0 left-0 z-30 w-64'}`}>
         {/* Brand Lockup */}
-        <div className="relative z-10 h-16 px-5 flex items-center justify-between border-b border-slate-800/80 shrink-0">
+        <div className="workspace-brand px-5 flex items-center justify-between shrink-0">
           <button
             onClick={() => onSelectTab('home')}
             className="flex items-center gap-2.5 text-left group focus:outline-hidden cursor-pointer"
@@ -99,15 +100,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab }) => 
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="font-bold text-sm text-white tracking-tight">MAVN MUSIC</span>
-                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-md bg-blue-500/20 text-blue-400 border border-blue-500/30">
-                  CONNECT
-                </span>
+                <span className="text-sm font-bold text-cyan-300">CONNECT</span>
               </div>
               <p className="text-[10px] text-slate-400 font-medium leading-none mt-0.5">
-                Plataforma Ministerial
+                Ministério de Louvor
               </p>
             </div>
           </button>
+          {onClose && (
+            <button type="button" autoFocus aria-label="Fechar menu" onClick={onClose} className="workspace-menu-button">
+              <X size={21} />
+            </button>
+          )}
         </div>
 
         {/* Offline indicator if disconnected */}
@@ -119,7 +123,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab }) => 
         )}
 
         {/* Navigation list */}
-        <div className="relative z-10 flex-1 overflow-y-auto px-3 py-4 space-y-6">
+        <nav aria-label="Menu principal" className="flex-1 overflow-y-auto px-4 py-4 space-y-6">
           {sections.map((sec) => (
             <div key={sec.title} className="space-y-1">
               <h2 className="px-3 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
@@ -133,11 +137,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab }) => 
                     <button
                       key={item.id}
                       onClick={() => onSelectTab(item.id)}
-                      className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all group cursor-pointer ${
-                        isActive
-                          ? 'bg-blue-600 text-white font-semibold shadow-xs shadow-blue-600/30'
-                          : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60'
-                      }`}
+                      aria-current={isActive ? 'page' : undefined}
+                      className="workspace-nav-item group"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Icon
@@ -168,13 +169,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab }) => 
               </button>
             </div>
           )}
-        </div>
+          {onOpenAvailability && (
+            <button type="button" onClick={onOpenAvailability} className="workspace-nav-item">
+              <span className="flex items-center gap-2.5"><Calendar size={16} /> Cadastrar indisponibilidade</span>
+            </button>
+          )}
+        </nav>
 
         {/* User profile & footer controls */}
         <div className="relative z-10 p-3 border-t border-slate-800/80 bg-slate-900/80 dark:bg-[#060910]/80 backdrop-blur-xs shrink-0">
           <div className="flex items-center justify-between gap-2 p-2 rounded-xl hover:bg-slate-800/50 transition-colors">
             <button
-              onClick={() => setProfileModalOpen(true)}
+              onClick={onOpenProfile ?? (() => setProfileModalOpen(true))}
               className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer group"
               title="Abrir Perfil e Configurações"
             >
@@ -209,7 +215,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab }) => 
                 {isDark ? <Sun size={15} /> : <Moon size={15} />}
               </button>
               <button
-                onClick={signOutUser}
+                onClick={() => { onClose?.(); void signOutUser(); }}
                 title="Sair do sistema"
                 className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors cursor-pointer"
               >
@@ -226,14 +232,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab }) => 
           isOpen={profileModalOpen}
           onClose={() => setProfileModalOpen(false)}
           userProfile={userProfile}
-        />
-      )}
-      {unavailModalOpen && userProfile && (
-        <MemberUnavailabilityModal
-          isOpen={unavailModalOpen}
-          onClose={() => setUnavailModalOpen(false)}
-          targetMember={userProfile}
-          canEdit={true}
         />
       )}
     </>
