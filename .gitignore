@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.env*
+!.env.example
+*.pem
+*.key
+*serviceAccount*.json
+
+.npm-cache/
+.firebase/
+*-debug.log
