@@ -1,0 +1,38 @@
+{
+  "name": "music-connect",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run src && node --test integration/environment.test.mjs && node scripts/local.mjs checks test",
+    "emulators": "node scripts/local.mjs emulators",
+    "test:integration": "node scripts/local.mjs integration test",
+    "serve:local": "node scripts/local.mjs serve",
+    "fixture": "node scripts/local.mjs fixture development"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "5.3.1",
+    "lucide-react": "1.89.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-to-print": "^3.3.0",
+    "recharts": "^3.11.3"
+  },
+  "devDependencies": {
+    "@google-cloud/firestore": "9.4.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "firebase-tools": "15.38.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vitest": "4.1.12"
+  }
+}

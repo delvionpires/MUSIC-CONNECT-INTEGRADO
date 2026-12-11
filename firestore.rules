@@ -1,0 +1,7 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // O cliente acessa somente o backend que valida sessão e escopo em cada transação.
+    match /{document=**} { allow read, write: if false; }
+  }
+}
