@@ -1,26 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Calendar,
-  Music,
-  BookOpen,
   Bell,
   HelpCircle,
-  Shield,
   Menu,
   X,
   LogOut,
   User,
   CheckCircle2,
-  Clock,
-  CheckSquare,
   Moon,
   Sun,
-  UserCheck,
   ArrowLeft,
-  Home,
-  LayoutDashboard,
-  ChevronRight,
-  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
@@ -28,6 +18,7 @@ import { useTheme } from '../context/ThemeContext';
 import { getRoleDisplayName } from '../utils/permissions';
 import { MemberUnavailabilityModal } from './MemberUnavailabilityModal';
 import { UserProfileModal } from './UserProfileModal';
+import { Sidebar } from './Sidebar';
 import { PWAInstallButton } from './PWAInstallButton';
 
 export type NavTab =
@@ -70,11 +61,21 @@ export const Navbar: React.FC<NavbarProps> = ({
   onGoHome,
   canGoBack = true,
 }) => {
-  const { userProfile, signOutUser, isAdmin, isLeadership } = useAuth();
+  const { userProfile, signOutUser } = useAuth();
   const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
   const { isDark, toggleTheme } = useTheme();
 
+  const drawer = useRef<HTMLDialogElement>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 48rem)');
+    const closeOnDesktop = () => {
+      if (desktop.matches) drawer.current?.close();
+    };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, []);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [unavailabilityModalOpen, setUnavailabilityModalOpen] = useState(false);
@@ -82,20 +83,29 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const activeInfo = TAB_LABELS[currentTab] || { title: 'MAVN Music', section: 'Ministério' };
 
-  const handleNavClick = (tab: NavTab) => {
-    onSelectTab(tab);
-    setMobileMenuOpen(false);
-  };
-
   return (
     <>
       {/* Header Container: Sticky top command bar */}
-      <header className="sticky top-0 z-20 mavn-glass border-b border-slate-200/80 dark:border-slate-800/80 transition-colors">
+      <header className="workspace-header sticky top-0 z-20 print:hidden">
         <div className="w-full px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-14 sm:h-16">
             {/* Left: Breadcrumbs & Back Navigation */}
             <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-              {/* Mobile Back / Brand */}
+              <button
+                type="button"
+                className="workspace-menu-button workspace-menu-trigger"
+                aria-label="Abrir menu"
+                aria-haspopup="dialog"
+                aria-expanded={mobileMenuOpen}
+                aria-controls="mobile-navigation"
+                onClick={() => {
+                  drawer.current?.showModal();
+                  setMobileMenuOpen(true);
+                }}
+              >
+                <Menu size={21} />
+              </button>
+              {/* Marca e atalho para o início */}
               <div className="flex md:hidden items-center gap-2">
                 <button
                   type="button"
@@ -356,148 +366,33 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </header>
 
-      {/* Mobile Drawer (Sheet) when opened */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs md:hidden flex justify-end">
-          <div className="w-72 bg-white dark:bg-[#070b14] h-full shadow-2xl p-5 flex flex-col justify-between overflow-y-auto animate-in slide-in-from-right duration-200">
-            <div className="space-y-5">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-blue-600 text-white font-black text-xs flex items-center justify-center">
-                    M
-                  </div>
-                  <span className="font-bold text-sm text-slate-900 dark:text-white">
-                    MAVN Music
-                  </span>
-                </div>
-                <button
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-800 dark:hover:text-white"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              {/* All Secondary Navigation items */}
-              <div className="space-y-1">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-2 mb-1">
-                  Menu Completo
-                </p>
-                {[
-                  { id: 'home' as NavTab, label: 'Início', icon: LayoutDashboard },
-                  { id: 'devotionals' as NavTab, label: 'Devocionais', icon: BookOpen },
-                  { id: 'schedules' as NavTab, label: 'Escalas & Cultos', icon: Calendar },
-                  { id: 'repertoires' as NavTab, label: 'Repertórios', icon: Music },
-                  { id: 'songs' as NavTab, label: 'Biblioteca de Músicas', icon: Music },
-                  { id: 'announcements' as NavTab, label: 'Avisos da Equipe', icon: Clock },
-                  { id: 'tasks' as NavTab, label: 'Tarefas & Checklist', icon: CheckSquare },
-                  ...(isAdmin || isLeadership
-                    ? [
-                        { id: 'attendance' as NavTab, label: 'Relatório de Presenças', icon: UserCheck },
-                        { id: 'admin' as NavTab, label: 'Painel Administrativo', icon: Shield },
-                      ]
-                    : []),
-                  { id: 'help' as NavTab, label: 'Ajuda & Orientações', icon: HelpCircle },
-                ].map((item) => {
-                  const Icon = item.icon;
-                  const isActive = currentTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => handleNavClick(item.id)}
-                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-                        isActive
-                          ? 'bg-blue-600 text-white shadow-xs'
-                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                      }`}
-                    >
-                      <Icon size={16} />
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Shortcuts */}
-              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-1">
-                <button
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    setProfileModalOpen(true);
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30"
-                >
-                  <User size={15} />
-                  <span>Meu Perfil & Preferências</span>
-                </button>
-                <button
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    setUnavailabilityModalOpen(true);
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                >
-                  <Calendar size={15} />
-                  <span>Cadastrar Indisponibilidade</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
-              <button
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  signOutUser();
-                }}
-                className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20"
-              >
-                <LogOut size={15} />
-                <span>Sair da Conta</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Mobile Bottom Tab Bar (Fixed thumb navigation) */}
-      <nav
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#070b14]/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800/80 px-2 py-1 flex items-center justify-around shadow-lg"
-        aria-label="Navegação Inferior"
+      <dialog
+        ref={drawer}
+        id="mobile-navigation"
+        aria-label="Menu de navegação"
+        className="workspace-drawer"
+        onClose={() => setMobileMenuOpen(false)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
       >
-        {[
-          { id: 'home' as NavTab, label: 'Início', icon: Home },
-          { id: 'schedules' as NavTab, label: 'Agenda', icon: Calendar },
-          { id: 'repertoires' as NavTab, label: 'Música', icon: Music },
-          { id: 'announcements' as NavTab, label: 'Comunidade', icon: Bell },
-          { id: 'admin' as NavTab, label: 'Gestão', icon: Shield },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isActive = currentTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => onSelectTab(tab.id)}
-              className={`flex flex-col items-center justify-center py-1.5 px-0.5 rounded-xl min-w-0 min-h-[44px] transition-all cursor-pointer ${
-                isActive
-                  ? 'text-blue-600 dark:text-blue-400 font-bold'
-                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-              }`}
-            >
-              <Icon size={18} className={isActive ? 'stroke-[2.5]' : 'stroke-[1.8]'} />
-              <span className="text-[9px] tracking-tight mt-0.5">{tab.label}</span>
-            </button>
-          );
-        })}
-
-        {/* More button to toggle drawer */}
-        <button
-          onClick={() => setMobileMenuOpen(true)}
-          className="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-xl min-w-0 min-h-[44px] text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer"
-        >
-          <Menu size={18} className="stroke-[1.8]" />
-          <span className="text-[9px] tracking-tight mt-0.5">Mais</span>
-        </button>
-      </nav>
+        <Sidebar
+          currentTab={currentTab}
+          onSelectTab={(tab) => {
+            drawer.current?.close();
+            onSelectTab(tab);
+          }}
+          onClose={() => drawer.current?.close()}
+          onOpenProfile={() => {
+            drawer.current?.close();
+            setProfileModalOpen(true);
+          }}
+          onOpenAvailability={() => {
+            drawer.current?.close();
+            setUnavailabilityModalOpen(true);
+          }}
+        />
+      </dialog>
 
       {/* Global Modals */}
       {profileModalOpen && userProfile && (
