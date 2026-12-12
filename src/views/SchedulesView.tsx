@@ -1,3 +1,4 @@
+import './SchedulesView.css';
 import {generateScheduleWithAi} from '../services/aiScheduleGenerator'
 import React, { useEffect, useState } from 'react';
 import {
@@ -542,63 +543,51 @@ export const SchedulesView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 pb-16">
-      {/* Push Notification Banner */}
+    <div className="agenda space-y-5 pb-6">
       <NotificationPermissionBanner />
 
-      {/* Screen Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2.5">
-            <CalendarIcon className="text-blue-600 dark:text-blue-400" size={24} />
-            <span>Escalas & Cultos</span>
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Gestão de escalas, confirmações de presença, repertórios e cultos da equipe.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 self-start">
+      <section aria-labelledby="agenda-title" className="agenda-hero print:hidden">
+        <div className="agenda-hero-art" aria-hidden="true"><CalendarIcon size={58} strokeWidth={1} /></div>
+        <div className="agenda-hero-content">
+          <h1 id="agenda-title">Agenda e Escalas</h1>
+          <p>Consulte cultos e ensaios, veja sua escala e confirme sua participação.</p>
           {canManageEvents && (
-            <button
-              onClick={handleOpenCreateEvent}
-              className="flex items-center gap-2 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-            >
-              <Plus size={15} />
-              <span>Criar Culto / Ensaio</span>
+            <button type="button" onClick={handleOpenCreateEvent} className="agenda-button agenda-button--accent">
+              <Plus size={17} />
+              Criar Culto / Ensaio
             </button>
           )}
         </div>
-      </div>
+      </section>
 
-      {/* Filters Bar */}
-      <div className="bg-white dark:bg-[#0c1322] p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 shadow-2xs print:hidden space-y-3">
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
-          <Filter size={14} className="text-blue-600 dark:text-blue-400" />
-          <span>Filtros de Pesquisa</span>
-        </div>
+      <section className="agenda-surface agenda-filters print:hidden" aria-labelledby="agenda-filter-title">
+        <h2 id="agenda-filter-title" className="agenda-subtitle">
+          <Filter size={16} aria-hidden="true" /> Filtros da agenda
+        </h2>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="agenda-filter-grid">
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+            <label htmlFor="agenda-filter-month">
               Mês / Ano
             </label>
             <input
+              id="agenda-filter-month"
               type="month"
               value={filterMonth}
               onChange={(e) => setFilterMonth(e.target.value)}
-              className="w-full text-xs px-3 py-2 bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700/80 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-hidden text-slate-900 dark:text-slate-100 font-medium"
+              className="agenda-field"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+            <label htmlFor="agenda-filter-type">
               Tipo de Evento
             </label>
             <select
+              id="agenda-filter-type"
               value={filterType}
               onChange={(e) => setFilterType(e.target.value)}
-              className="w-full text-xs px-3 py-2 bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700/80 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-hidden text-slate-900 dark:text-slate-100"
+              className="agenda-field"
             >
               <option value="todos">Todos os tipos</option>
               {EVENT_TYPES.map((t) => (
@@ -610,13 +599,14 @@ export const SchedulesView: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+            <label htmlFor="agenda-filter-member">
               Membro Escalado
             </label>
             <select
+              id="agenda-filter-member"
               value={filterMember}
               onChange={(e) => setFilterMember(e.target.value)}
-              className="w-full text-xs px-3 py-2 bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700/80 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-hidden text-slate-900 dark:text-slate-100"
+              className="agenda-field"
             >
               <option value="todos">Todos os membros</option>
               {members.map((m) => (
@@ -628,13 +618,14 @@ export const SchedulesView: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+            <label htmlFor="agenda-filter-role">
               Função Oficial
             </label>
             <select
+              id="agenda-filter-role"
               value={filterRole}
               onChange={(e) => setFilterRole(e.target.value)}
-              className="w-full text-xs px-3 py-2 bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700/80 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-hidden text-slate-900 dark:text-slate-100"
+              className="agenda-field"
             >
               <option value="todos">Todas as funções</option>
               {OFFICIAL_MUSICAL_ROLES.map((r) => (
@@ -645,22 +636,29 @@ export const SchedulesView: React.FC = () => {
             </select>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Events List */}
+      <div className="agenda-results print:hidden">
+        <h2>Eventos</h2>
+        {!loading && (
+          <p role="status">
+            {filteredEvents.length} {filteredEvents.length === 1 ? 'evento encontrado' : 'eventos encontrados'}
+          </p>
+        )}
+      </div>
       {loading ? (
-        <div className="bg-white dark:bg-[#0c1322] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-12 text-center text-slate-400">
+        <div className="agenda-surface agenda-empty text-center text-slate-500 dark:text-slate-400" role="status">
           <div className="w-7 h-7 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
           <span>Carregando escalas e eventos...</span>
         </div>
       ) : filteredEvents.length === 0 ? (
-        <div className="bg-white dark:bg-[#0c1322] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-12 text-center">
+        <div className="agenda-surface agenda-empty text-center">
           <CalendarIcon size={38} className="text-slate-300 dark:text-slate-600 mx-auto mb-3" />
           <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
             Nenhum evento encontrado para o filtro selecionado
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
-            Altere o mês ou os filtros de pesquisa, ou clique em "Criar Culto / Ensaio".
+            Altere o mês ou os filtros de pesquisa para ver outros eventos.
           </p>
         </div>
       ) : (
@@ -677,31 +675,24 @@ export const SchedulesView: React.FC = () => {
             )?.status;
 
             return (
-              <div
-                key={ev.id}
-                className="bg-white dark:bg-[#0c1322] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 shadow-2xs overflow-hidden transition-all hover:border-slate-300 dark:hover:border-slate-700"
-              >
-                {/* Event Header Banner */}
-                <div className="p-5 sm:p-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/30">
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                    <div>
+              <article key={ev.id} className="agenda-surface agenda-event">
+                <header className="agenda-event-header">
+                  <div className="agenda-event-intro">
+                    <time className="agenda-date" dateTime={ev.date}>
+                      <CalendarIcon size={17} aria-hidden="true" />
+                      {formatDatePtBr(ev.date)}
+                    </time>
+                    <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2 mb-2">
-                        <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                          {ev.type}
-                        </span>
-                        <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                          {formatDatePtBr(ev.date)}
-                        </span>
+                        <span className="agenda-type">{ev.type}</span>
                         {matchingRepertoire && (
-                          <span className="text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20 flex items-center gap-1 font-semibold">
-                            <span>Repertório Pronto ({matchingRepertoire.songs?.length || 0} músicas)</span>
+                          <span className="agenda-type">
+                            <Music size={13} aria-hidden="true" />
+                            {matchingRepertoire.songs?.length || 0} {matchingRepertoire.songs?.length === 1 ? 'música' : 'músicas'} no repertório
                           </span>
                         )}
                       </div>
-
-                      <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
-                        {ev.title}
-                      </h2>
+                      <h3 className="agenda-event-title">{ev.title}</h3>
 
                       <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-300">
                         <span className="flex items-center gap-1 font-semibold text-slate-800 dark:text-slate-200">
@@ -726,81 +717,84 @@ export const SchedulesView: React.FC = () => {
                       )}
                     </div>
 
-                    {/* Actions: WhatsApp Share, Print, AI Scale, Manual Scale, Edit/Delete */}
-                    <div className="flex flex-wrap items-center gap-2 self-start shrink-0">
-                      {/* WhatsApp Share Button */}
+                  </div>
+
+                  {/* Ações do evento */}
+                    <div className="agenda-event-actions">
+                    {/* WhatsApp Share Button */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const text = generateScheduleWhatsAppText(
+                          ev,
+                          eventSchedules,
+                          matchingRepertoire
+                        );
+                        openWhatsAppShare(text);
+                      }}
+                      className="agenda-button"
+                      title="Compartilhar Escala e Repertório no WhatsApp"
+                    >
+                      <Share2 size={13} />
+                      <span>WhatsApp</span>
+                    </button>
+
+                    {/* Exportar PDF */}
+                    <button
+                      type="button"
+                      onClick={() => handleTriggerExportPdf(ev)}
+                      className="agenda-button"
+                      title="Exportar Escala e Repertório em formato PDF para Ensaio"
+                    >
+                      <Printer size={13} />
+                      <span>Exportar PDF</span>
+                    </button>
+
+                    {/* Manage Team Scale Button (Leadership only) */}
+                    {canManageSchedules && (
                       <button
                         type="button"
                         onClick={() => {
-                          const text = generateScheduleWhatsAppText(
-                            ev,
-                            eventSchedules,
-                            matchingRepertoire
-                          );
-                          openWhatsAppShare(text);
+                          setSelectedEventForSchedule(ev);
+                          setSuggestion(''); setScheduleModalOpen(true);
                         }}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 border border-emerald-500/20 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
-                        title="Compartilhar Escala e Repertório no WhatsApp"
+                        className="agenda-button agenda-button--primary"
                       >
-                        <Share2 size={13} />
-                        <span className="hidden sm:inline">WhatsApp</span>
+                        <Users size={13} />
+                        <span>Escalar Manual</span>
                       </button>
+                    )}
 
-                      {/* Exportar PDF */}
+                    {/* Edit Event (Leadership) */}
+                    {canManageEvents && (
                       <button
                         type="button"
-                        onClick={() => handleTriggerExportPdf(ev)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg text-xs font-semibold shadow-2xs transition-colors cursor-pointer border border-slate-700/50"
-                        title="Exportar Escala e Repertório em formato PDF para Ensaio"
+                        onClick={() => handleOpenEventModal(ev)}
+                        className="agenda-button agenda-icon-button"
+                        aria-label="Editar evento"
+                        title="Editar evento"
                       >
-                        <Printer size={13} />
-                        <span>Exportar PDF</span>
+                        <Edit2 size={15} />
                       </button>
+                    )}
 
-                      {/* Manage Team Scale Button (Leadership only) */}
-                      {canManageSchedules && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedEventForSchedule(ev);
-                            setSuggestion(''); setScheduleModalOpen(true);
-                          }}
-                          className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-                        >
-                          <Users size={13} />
-                          <span>Escalar Manual</span>
-                        </button>
-                      )}
-
-                      {/* Edit Event (Leadership) */}
-                      {canManageEvents && (
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEventModal(ev)}
-                          className="p-1.5 text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                          title="Editar evento"
-                        >
-                          <Edit2 size={15} />
-                        </button>
-                      )}
-
-                      {/* Delete Event (Leadership) */}
-                      {canManageEvents && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteEvent(ev.id, ev.title)}
-                          className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
-                          title="Excluir evento"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      )}
-                    </div>
+                    {/* Delete Event (Leadership) */}
+                    {canManageEvents && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteEvent(ev.id, ev.title)}
+                        className="agenda-button agenda-icon-button text-rose-600 dark:text-rose-300"
+                        aria-label="Excluir evento"
+                        title="Excluir evento"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    )}
                   </div>
-                </div>
+                </header>
 
                 {/* My Confirmation & Availability Ribbon */}
-                <div className="bg-slate-50/70 dark:bg-slate-850/60 px-5 sm:px-6 py-2.5 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="agenda-ribbon">
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="font-semibold text-slate-700 dark:text-slate-300">Sua Situação:</span>
                     {mySchedule ? (
@@ -820,12 +814,12 @@ export const SchedulesView: React.FC = () => {
                           {mySchedule.status}
                         </span>
                         {/* Direct Confirm or Swap */}
-                        <div className="flex items-center gap-1.5 ml-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           {mySchedule.status !== 'Confirmado' && (
                             <button
                               type="button"
                               onClick={() => handleToggleMyConfirmation(mySchedule, 'Confirmado')}
-                              className="px-2.5 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md font-semibold text-[11px] shadow-xs cursor-pointer"
+                              className="agenda-button agenda-button--primary"
                             >
                               Confirmar
                             </button>
@@ -836,18 +830,19 @@ export const SchedulesView: React.FC = () => {
                               setSwapModalSchedule(mySchedule);
                               setSwapReasonText('');
                             }}
-                            className="px-2.5 py-0.5 bg-amber-600 hover:bg-amber-700 text-white rounded-md font-semibold text-[11px] shadow-xs cursor-pointer"
+                            className="agenda-button"
                           >
                             Pedir Troca
                           </button>
                         </div>
                       </div>
                     ) : (
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-slate-500 dark:text-slate-400">Não escalado</span>
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
+                            aria-pressed={myAvailability === 'Disponível'}
                             onClick={() => handleSetAvailability(ev.id, 'Disponível')}
                             className={`px-2.5 py-0.5 rounded-md font-semibold text-[11px] cursor-pointer transition-colors ${
                               myAvailability === 'Disponível'
@@ -859,6 +854,7 @@ export const SchedulesView: React.FC = () => {
                           </button>
                           <button
                             type="button"
+                            aria-pressed={myAvailability === 'Indisponível'}
                             onClick={() => handleSetAvailability(ev.id, 'Indisponível')}
                             className={`px-2.5 py-0.5 rounded-md font-semibold text-[11px] cursor-pointer transition-colors ${
                               myAvailability === 'Indisponível'
@@ -875,7 +871,7 @@ export const SchedulesView: React.FC = () => {
 
                   <div className="text-slate-500 dark:text-slate-400 text-[11px]">
                     <span className="font-bold text-slate-800 dark:text-slate-200">{eventSchedules.length}</span>{' '}
-                    membros escalados
+                    {eventSchedules.length === 1 ? 'membro escalado' : 'membros escalados'}
                   </div>
                 </div>
 
@@ -887,14 +883,14 @@ export const SchedulesView: React.FC = () => {
 
                   {eventSchedules.length === 0 ? (
                     <p className="text-xs text-slate-400 italic">
-                      Nenhum voluntário escalado ainda. Utilize "Escalar Manual".
+                      Nenhum voluntário escalado ainda.
                     </p>
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                       {eventSchedules.map((item) => (
                         <div
                           key={item.id}
-                          className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-850 flex items-center justify-between gap-2 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+                          className="agenda-member"
                         >
                           <div>
                             <span className="text-[10px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400 block">
@@ -936,7 +932,7 @@ export const SchedulesView: React.FC = () => {
                 {matchingRepertoire &&
                   (matchingRepertoire.songs || []).filter((s) => s.title && s.title.trim()).length >
                     0 && (
-                    <div className="px-5 sm:px-6 pb-5 pt-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-850/30">
+                    <div className="agenda-repertoire">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5">
                         <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
                           <Music size={14} className="text-blue-600 dark:text-blue-400" />
@@ -954,10 +950,10 @@ export const SchedulesView: React.FC = () => {
                               title: `${ev.title} - ${matchingRepertoire.title}`,
                             });
                           }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-lg text-xs shadow-2xs transition-colors self-start cursor-pointer"
+                          className="agenda-button agenda-button--primary self-start"
                           title="Abrir Setlist no Modo Palco (com Anterior/Próxima e Gestos Swipe)"
                         >
-                          <Sun size={13} className="text-slate-950" />
+                          <Sun size={15} />
                           <span>Setlist Modo Palco</span>
                         </button>
                       </div>
@@ -992,7 +988,7 @@ export const SchedulesView: React.FC = () => {
                       </div>
                     </div>
                   )}
-              </div>
+              </article>
             );
           })}
         </div>
@@ -1001,7 +997,7 @@ export const SchedulesView: React.FC = () => {
       {/* Manual Schedule Modal */}
       {scheduleModalOpen && selectedEventForSchedule && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#0c1322] rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200/80 dark:border-slate-800/80 animate-in fade-in zoom-in-95">
+          <div className="agenda-surface agenda-modal max-w-md">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 Adicionar Membro à Escala
@@ -1085,7 +1081,7 @@ export const SchedulesView: React.FC = () => {
       {/* Volunteer Swap Request Modal */}
       {swapModalSchedule && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#0c1322] rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200/80 dark:border-slate-800/80">
+          <div className="agenda-surface agenda-modal max-w-md">
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <RefreshCw size={16} className="text-amber-500" />
               <span>Solicitar Troca de Escala</span>
@@ -1133,7 +1129,7 @@ export const SchedulesView: React.FC = () => {
       {/* Create / Edit Event Modal */}
       {eventModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#0c1322] rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200/80 dark:border-slate-800/80 max-h-[90vh] overflow-y-auto">
+          <div className="agenda-surface agenda-modal max-w-lg">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 {editingEvent ? 'Editar Evento' : 'Criar Novo Culto ou Ensaio'}
