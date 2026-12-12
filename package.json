@@ -7,7 +7,7 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
+    "dev": "vite --host 0.0.0.0 --port 3000",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run src && node --test integration/environment.test.mjs && node scripts/local.mjs checks test",
