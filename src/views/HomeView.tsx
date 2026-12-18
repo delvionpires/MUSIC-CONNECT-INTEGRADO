@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   Calendar,
-  Clock,
   MapPin,
   CheckCircle2,
   XCircle,
@@ -9,17 +8,11 @@ import {
   ArrowRight,
   Bell,
   RefreshCw,
-  Check,
-  AlertCircle,
-  AlertTriangle,
-  HelpCircle,
   Music,
   BookOpen,
   ListTodo,
   CheckSquare,
   Square,
-  ChevronRight,
-  Sparkles,
   Cake,
   Gift,
   PartyPopper,
@@ -27,9 +20,9 @@ import {
   UserCheck,
   FileText,
   TrendingUp,
-  Activity,
   User,
   BarChart2,
+  HelpCircle,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -60,21 +53,59 @@ import { useNotifications } from '../context/NotificationContext';
 import {
   Announcement,
   AvailabilityStatus,
+  Devotional,
   MinistryEvent,
   MinistryTask,
+  Repertoire,
   ScheduleItem,
   ScheduleStatus,
   UserProfile,
 } from '../types';
-import { formatDatePtBr, isBirthdayInMonth, sortMembersByBirthday } from '../utils/formatters';
+import { formatDatePtBr, sortMembersByBirthday } from '../utils/formatters';
 
 import { NavTab } from '../components/Navbar';
 import { MemberUnavailabilityModal } from '../components/MemberUnavailabilityModal';
 import { UserProfileModal } from '../components/UserProfileModal';
 
+import heroStageImg from '../assets/images/worship_stage_hero_1797602256863.jpg';
+import coverWorshipImg from '../assets/images/repertoire_cover_worship_1797602258115.jpg';
+import coverPianoImg from '../assets/images/repertoire_cover_piano_1797602258287.jpg';
+import coverConsoleImg from '../assets/images/repertoire_cover_console_1797602258548.jpg';
+
+const COVER_IMAGES = [coverWorshipImg, coverPianoImg, coverConsoleImg];
+
 interface HomeViewProps {
   onNavigate: (tab: NavTab) => void;
 }
+
+const MediaCover: React.FC<{
+  src: string;
+  alt: string;
+  className?: string;
+}> = ({ src, alt, className = '' }) => {
+  const [failed, setFailed] = useState(false);
+
+  if (failed) {
+    return (
+      <div
+        className={`bg-gradient-to-br from-[#0d2149] via-[#133b8a] to-[#0891b2] flex items-center justify-center text-cyan-200/80 ${className}`}
+        aria-label={alt}
+      >
+        <Music size={28} />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className={className}
+    />
+  );
+};
 
 export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
   const { user, userProfile, isAdmin, isLeadership } = useAuth();
@@ -83,13 +114,14 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
   const [nextEvent, setNextEvent] = useState<MinistryEvent | null>(null);
   const [userSchedule, setUserSchedule] = useState<ScheduleItem | null>(null);
   const [userAvailability, setUserAvailability] = useState<AvailabilityStatus | null>(null);
-  const [recentAnnouncements, setRecentAnnouncements] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
 
-  // Overview Dashboard states & filter chips
+  // Overview Dashboard states & filter tabs
   const [weekEvents, setWeekEvents] = useState<MinistryEvent[]>([]);
-  const [upcomingRehearsals, setUpcomingRehearsals] = useState<MinistryEvent[]>([]);
+  const [recentRepertoires, setRecentRepertoires] = useState<Repertoire[]>([]);
+  const [repertoiresLoading, setRepertoiresLoading] = useState(true);
+  const [recentDevotional, setRecentDevotional] = useState<Devotional | null>(null);
   const [allTasks, setAllTasks] = useState<MinistryTask[]>([]);
   const [taskFilter, setTaskFilter] = useState<'pendentes' | 'todas' | 'concluidas'>('pendentes');
   const [allAnnouncements, setAllAnnouncements] = useState<Announcement[]>([]);
@@ -136,7 +168,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
       .toISOString()
       .split('T')[0];
 
-    // Listen to upcoming events
     const eventsQuery = query(
       collection(db, 'events'),
       where('date', '>=', today),
@@ -167,26 +198,11 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
           });
         });
 
-        if (upcomingEvents.length > 0) {
-          setNextEvent(upcomingEvents[0]);
-        } else {
-          setNextEvent(null);
-        }
+        setNextEvent(upcomingEvents.length > 0 ? upcomingEvents[0] : null);
 
-        // Filter upcoming week events (cultos e ensaios nos próximos 7 dias)
         const inNext7Days = upcomingEvents.filter((ev) => ev.date <= sevenDaysLater);
         setWeekEvents(inNext7Days.length > 0 ? inNext7Days.slice(0, 4) : upcomingEvents.slice(0, 4));
 
-        // Filter upcoming rehearsals from events
-        const rehearsals = upcomingEvents.filter(
-          (ev) =>
-            (ev.rehearsalTimes && ev.rehearsalTimes.trim().length > 0) ||
-            ev.type.toLowerCase().includes('ensaio') ||
-            ev.title.toLowerCase().includes('ensaio')
-        );
-        setUpcomingRehearsals(rehearsals.slice(0, 3));
-
-        // Query user's schedules
         try {
           const schedQuery = query(
             collection(db, 'schedules'),
@@ -198,7 +214,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
           let found7DaysSchedule: ScheduleItem | null = null;
 
           for (const ev of upcomingEvents) {
-            // Is it within next 7 days?
             if (ev.date <= sevenDaysLater) {
               const matchedDoc = schedSnap.docs.find(
                 (sd) => sd.data().eventId === ev.id
@@ -225,7 +240,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
           setUpcomingVolunteerEvent(found7DaysEvent);
           setUpcomingVolunteerSchedule(found7DaysSchedule);
 
-          // If next event exists, check user schedule and availability for it specifically
           if (upcomingEvents.length > 0) {
             const firstEv = upcomingEvents[0];
             const matchedFirst = schedSnap.docs.find(
@@ -248,7 +262,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               setUserSchedule(null);
             }
 
-            // Check availability for first event
             const availQuery = query(
               collection(db, 'availabilities'),
               where('eventId', '==', firstEv.id),
@@ -273,7 +286,75 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
       }
     );
 
-    // Fetch published announcements & support filters: Urgentes, Recentes (7 dias), Todos
+    // Fetch recent repertoires using existing records layer
+    const repQuery = query(collection(db, 'repertoires'), limit(6));
+    const unsubscribeRepertoires = onSnapshot(
+      repQuery,
+      (snap) => {
+        const list: Repertoire[] = [];
+        snap.forEach((d) => {
+          const data = d.data();
+          list.push({
+            id: d.id,
+            title: data.title || 'Repertório de Louvor',
+            template: data.template || 'domingo',
+            eventId: data.eventId || '',
+            eventTitle: data.eventTitle || '',
+            date: data.date || '',
+            songs: Array.isArray(data.songs) ? data.songs : [],
+            offeringSong: data.offeringSong,
+            postSermonSong: data.postSermonSong,
+            notes: data.notes || '',
+            privateNotes: data.privateNotes || '',
+            createdBy: data.createdBy || '',
+            createdAt: data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : '',
+            updatedAt: data.updatedAt?.toDate ? data.updatedAt.toDate().toISOString() : '',
+          });
+        });
+        list.sort((a, b) => (b.date || b.createdAt || '').localeCompare(a.date || a.createdAt || ''));
+        setRecentRepertoires(list.slice(0, 3));
+        setRepertoiresLoading(false);
+      },
+      (err) => {
+        console.error('Erro ao escutar repertórios:', err);
+        setRepertoiresLoading(false);
+      }
+    );
+
+    // Fetch latest devotional
+    const devQuery = query(collection(db, 'devotionals'), limit(5));
+    const unsubscribeDevotional = onSnapshot(
+      devQuery,
+      (snap) => {
+        const list: Devotional[] = [];
+        snap.forEach((d) => {
+          const data = d.data();
+          list.push({
+            id: d.id,
+            stage: data.stage,
+            title: data.title || '',
+            bibleRef: data.bibleRef || data.scripture || '',
+            scripture: data.scripture || '',
+            date: data.date || '',
+            content: data.content || '',
+            mediaUrl: data.mediaUrl || '',
+            authorName: data.authorName || '',
+            allowComments: data.allowComments !== false,
+            createdBy: data.createdBy || '',
+            createdAt: data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : '',
+            updatedAt: '',
+          });
+        });
+        const published = list.filter((item) => !item.stage || item.stage === 'published');
+        published.sort((a, b) => (b.date || b.createdAt || '').localeCompare(a.date || a.createdAt || ''));
+        setRecentDevotional(published[0] ?? null);
+      },
+      (err) => {
+        console.error('Erro ao escutar devocionais:', err);
+      }
+    );
+
+    // Fetch published announcements
     const annQuery = query(
       collection(db, 'announcements'),
       where('status', '==', 'Publicado'),
@@ -302,7 +383,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
             updatedAt: '',
           });
         });
-        setRecentAnnouncements(list.slice(0, 4));
         setAllAnnouncements(list);
       },
       (err) => {
@@ -310,11 +390,8 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
       }
     );
 
-    // Fetch all ministry tasks for real-time overview & interactive filters
-    const tasksQuery = query(
-      collection(db, 'tasks'),
-      limit(50)
-    );
+    // Fetch all ministry tasks
+    const tasksQuery = query(collection(db, 'tasks'), limit(50));
 
     const unsubscribeTasks = onSnapshot(
       tasksQuery,
@@ -338,7 +415,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
           });
         });
 
-        // Prioritize tasks assigned to the current user, then by dueDate or createdAt
         list.sort((a, b) => {
           const aMine = a.assigneeId === user.uid ? 1 : 0;
           const bMine = b.assigneeId === user.uid ? 1 : 0;
@@ -390,6 +466,8 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
 
     return () => {
       unsubscribeEvents();
+      unsubscribeRepertoires();
+      unsubscribeDevotional();
       unsubscribeAnn();
       unsubscribeTasks();
       unsubscribeUsers();
@@ -413,7 +491,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
         const thirtyDaysAgoStr = thirtyDaysAgo.toISOString().split('T')[0];
         const thirtyDaysAgoISO = thirtyDaysAgo.toISOString();
 
-        // 1. Fetch events in the last 30 days
         const eventsQuery = query(
           collection(db, 'events'),
           where('date', '>=', thirtyDaysAgoStr)
@@ -427,7 +504,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
           }
         });
 
-        // 2. Fetch schedules for these events
         let confirmedCount = 0;
         let totalSchedCount = 0;
         const confirmedDates: string[] = [];
@@ -447,7 +523,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
           });
         }
 
-        // 3. Fetch devotional reads in the last 30 days
         const readsSnap = await getDocs(collection(db, 'devotional_reads'));
         const recentReadDates: string[] = [];
         readsSnap.forEach((d) => {
@@ -457,7 +532,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
           }
         });
 
-        // 4. Divide into 4 weekly buckets
         const msPerDay = 24 * 60 * 60 * 1000;
         const nowMs = now.getTime();
 
@@ -518,14 +592,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
     fetchEngagementMetrics();
   }, [user, isAdmin, isLeadership]);
 
-  // Sync myBirthDateInput with userProfile
   useEffect(() => {
     if (userProfile?.birthDate) {
       setMyBirthDateInput(userProfile.birthDate);
     }
   }, [userProfile?.birthDate]);
 
-  // Handle saving my own birthday
   const handleSaveMyBirthDate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !myBirthDateInput) return;
@@ -544,7 +616,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
     }
   };
 
-  // Handle toggling task status (Pendente <-> Concluída) directly from the overview card
   const handleToggleTaskStatus = async (task: MinistryTask, e: React.MouseEvent) => {
     e.stopPropagation();
     if (!user) return;
@@ -562,7 +633,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
     }
   };
 
-  // Handle immediate schedule confirmation
   const handleConfirmSchedule = async (scheduleItem: ScheduleItem) => {
     if (!user) return;
     try {
@@ -573,7 +643,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
         updatedAt: serverTimestamp(),
       });
 
-      // Update local states
       const updated = { ...scheduleItem, status: 'Confirmado' as ScheduleStatus };
       if (upcomingVolunteerSchedule?.id === scheduleItem.id) {
         setUpcomingVolunteerSchedule(updated);
@@ -588,14 +657,14 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
     }
   };
 
-  // Handle schedule swap request
   const handleRequestSwap = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!upcomingVolunteerSchedule || !user) return;
+    const targetSchedule = upcomingVolunteerSchedule || userSchedule;
+    if (!targetSchedule || !user) return;
 
     try {
       setActionLoading(true);
-      await updateDoc(doc(db, 'schedules', upcomingVolunteerSchedule.id), {
+      await updateDoc(doc(db, 'schedules', targetSchedule.id), {
         status: 'Solicitou Troca',
         swapReason: swapReason.trim(),
         updatedBy: user.uid,
@@ -603,25 +672,26 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
       });
 
       const updated = {
-        ...upcomingVolunteerSchedule,
+        ...targetSchedule,
         status: 'Solicitou Troca' as ScheduleStatus,
         swapReason: swapReason.trim(),
       };
-      setUpcomingVolunteerSchedule(updated);
-      if (userSchedule?.id === upcomingVolunteerSchedule.id) {
+      if (upcomingVolunteerSchedule?.id === targetSchedule.id) {
+        setUpcomingVolunteerSchedule(updated);
+      }
+      if (userSchedule?.id === targetSchedule.id) {
         setUserSchedule(updated);
       }
 
       setSwapModalOpen(false);
       setSwapReason('');
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `schedules/${upcomingVolunteerSchedule.id}`);
+      handleFirestoreError(err, OperationType.UPDATE, `schedules/${targetSchedule.id}`);
     } finally {
       setActionLoading(false);
     }
   };
 
-  // Handle immediate availability response
   const handleSetAvailability = async (status: AvailabilityStatus) => {
     if (!nextEvent || !user) return;
     const availId = `${nextEvent.id}_${user.uid}`;
@@ -641,781 +711,1010 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
     }
   };
 
+  // Computed data for dashboard sections
+  const pendingTasksList = allTasks.filter((t) => t.status === 'Pendente');
+  const completedTasksList = allTasks.filter((t) => t.status === 'Concluída');
+  const displayedTasks =
+    taskFilter === 'pendentes'
+      ? pendingTasksList
+      : taskFilter === 'concluidas'
+      ? completedTasksList
+      : allTasks;
+
+  const urgentAnnouncementsList = allAnnouncements.filter(
+    (a) => a.importance === 'Urgente' || a.importance === 'Importante'
+  );
+  const nowTime = new Date().getTime();
+  const recentAnnouncementsList = allAnnouncements.filter((a) => {
+    const rawDate = a.date || a.createdAt;
+    if (!rawDate) return false;
+    const d = new Date(rawDate);
+    if (isNaN(d.getTime())) return false;
+    return Math.abs(nowTime - d.getTime()) <= 7 * 24 * 60 * 60 * 1000;
+  });
+  const displayedAnnouncements =
+    annFilter === 'urgentes'
+      ? urgentAnnouncementsList
+      : annFilter === 'recentes'
+      ? recentAnnouncementsList
+      : allAnnouncements;
+
+  const currentMonthNumber = new Date().getMonth() + 1;
+  const birthdayMembers = sortMembersByBirthday(members, currentMonthNumber).map((b) => b.member);
+
+  const spotlightSchedule = upcomingVolunteerSchedule || userSchedule;
+  const spotlightEvent = upcomingVolunteerEvent || nextEvent;
+  const swapTargetEvent = upcomingVolunteerEvent || nextEvent;
+
+  const compactShortcuts = [
+    {
+      id: 'schedules',
+      title: 'Escalas & Cultos',
+      meta: weekEvents.length > 0 ? `${weekEvents.length} nesta semana` : 'Agenda oficial',
+      icon: Calendar,
+      accent: 'bg-blue-600/12 text-blue-600 dark:bg-sky-500/15 dark:text-sky-300',
+      action: () => onNavigate('schedules'),
+    },
+    {
+      id: 'repertoires',
+      title: 'Repertórios',
+      meta: recentRepertoires.length > 0 ? `${recentRepertoires.length} recentes` : 'Listas e cifras',
+      icon: Music,
+      accent: 'bg-cyan-600/12 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300',
+      action: () => onNavigate('repertoires'),
+    },
+    {
+      id: 'songs',
+      title: 'Biblioteca',
+      meta: 'Acervo de músicas',
+      icon: FileText,
+      accent: 'bg-slate-600/10 text-slate-700 dark:bg-slate-700/40 dark:text-slate-200',
+      action: () => onNavigate('songs'),
+    },
+    {
+      id: 'devotionals',
+      title: 'Devocionais',
+      meta: 'Palavra e edificação',
+      icon: BookOpen,
+      accent: 'bg-emerald-600/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+      action: () => onNavigate('devotionals'),
+    },
+    {
+      id: 'announcements',
+      title: 'Mural de Avisos',
+      meta: urgentAnnouncementsList.length > 0
+        ? `${urgentAnnouncementsList.length} prioritário${urgentAnnouncementsList.length > 1 ? 's' : ''}`
+        : 'Comunicados',
+      icon: Bell,
+      accent: 'bg-sky-600/12 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
+      action: () => onNavigate('announcements'),
+    },
+    {
+      id: 'tasks',
+      title: 'Tarefas',
+      meta: pendingTasksList.length > 0 ? `${pendingTasksList.length} pendentes` : 'Em dia',
+      icon: ListTodo,
+      accent: 'bg-amber-600/12 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+      action: () => onNavigate('tasks'),
+    },
+    {
+      id: 'birthdays',
+      title: 'Aniversariantes',
+      meta: birthdayMembers.length > 0 ? `${birthdayMembers.length} no mês` : 'Equipe',
+      icon: Cake,
+      accent: 'bg-blue-600/10 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300',
+      action: () => setBirthdayModalOpen(true),
+    },
+    ...(isAdmin || isLeadership
+      ? [
+          {
+            id: 'attendance',
+            title: 'Presenças',
+            meta: 'Frequência da equipe',
+            icon: UserCheck,
+            accent: 'bg-teal-600/12 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300',
+            action: () => onNavigate('attendance'),
+          },
+          {
+            id: 'admin',
+            title: 'Administração',
+            meta: 'Gestão e acessos',
+            icon: Shield,
+            accent: 'bg-blue-700/12 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300',
+            action: () => onNavigate('admin'),
+          },
+        ]
+      : []),
+    {
+      id: 'help',
+      title: 'Orientações',
+      meta: 'Manual e suporte',
+      icon: HelpCircle,
+      accent: 'bg-slate-600/10 text-slate-600 dark:bg-slate-700/40 dark:text-slate-300',
+      action: () => onNavigate('help'),
+    },
+  ];
+
   return (
-    <div className="workspace-dashboard space-y-6 pb-6">
+    <div className="workspace-dashboard min-w-0 space-y-5 sm:space-y-7 pb-4 sm:pb-8">
+      {/* 1. BANNER DE BOAS-VINDAS REFINADO */}
       <section aria-labelledby="dashboard-title" className="dashboard-welcome">
-        <div className="dashboard-record" aria-hidden="true"><Music size={34} /></div>
+        <div className="dashboard-welcome-media" aria-hidden="true">
+          <img src={heroStageImg} alt="" referrerPolicy="no-referrer" />
+        </div>
+        <div className="dashboard-welcome-scrim" aria-hidden="true" />
+
         <div className="dashboard-welcome-copy">
           <p className="dashboard-date">
-            {new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}
+            {new Intl.DateTimeFormat('pt-BR', {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+            }).format(new Date())}
           </p>
-          <h1 id="dashboard-title">Graça e Paz, {userProfile?.displayName || 'Membro'}!</h1>
-          <button type="button" className="dashboard-agenda" onClick={() => onNavigate('schedules')}>
-            <Calendar size={17} /> Ver agenda <ArrowRight size={16} />
-          </button>
+
+          <h1 id="dashboard-title">
+            Graça e Paz, {userProfile?.displayName || 'Membro'}!
+          </h1>
+
+          <p className="dashboard-welcome-subtitle">
+            Sua central de louvor com a próxima escala, repertórios recentes e alinhamentos do ministério.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+            <button
+              type="button"
+              className="dashboard-agenda"
+              onClick={() => onNavigate('schedules')}
+            >
+              <Calendar size={16} />
+              <span>Ver agenda</span>
+              <ArrowRight size={15} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setUnavailabilityModalOpen(true)}
+              className="inline-flex items-center gap-2 min-h-[2.75rem] px-4 py-2 rounded-full text-xs sm:text-sm font-semibold text-white bg-white/10 hover:bg-white/18 border border-white/20 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <span>Minha disponibilidade</span>
+            </button>
+
+            {unreadCount > 0 && (
+              <button
+                type="button"
+                onClick={() => onNavigate('announcements')}
+                className="inline-flex items-center gap-2 min-h-[2.5rem] px-1 sm:px-3 text-xs font-semibold text-cyan-200 hover:text-white transition-colors text-left cursor-pointer"
+              >
+                <Bell size={14} className="shrink-0" />
+                <span className="tabular-nums">
+                  {unreadCount} {unreadCount === 1 ? 'notificação não lida' : 'notificações não lidas'}
+                </span>
+              </button>
+            )}
+          </div>
         </div>
       </section>
 
-      {/* DASHBOARD DO VOLUNTÁRIO: "Minha Próxima Escala" (Destaque nos próximos 7 dias) */}
-      {upcomingVolunteerSchedule && upcomingVolunteerEvent && (
-        <section
-          aria-label="Minha Próxima Escala"
-          className="dashboard-next p-5 sm:p-6"
-        >
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="dashboard-section-label flex items-center gap-1.5">
-                  <Calendar size={14} />
-                  <span>Sua Próxima Escala</span>
-                </span>
-                <span
-                  className={`px-2.5 py-0.5 rounded-md text-xs font-semibold ${
-                    upcomingVolunteerSchedule.status === 'Confirmado'
-                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                      : upcomingVolunteerSchedule.status === 'Solicitou Troca'
-                      ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
-                      : 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
+      {/* 2. DESTAQUE: PRÓXIMA ESCALA & CONFIRMAÇÃO DE PRESENÇA */}
+      <section aria-label="Próxima Escala e Confirmação de Presença" className="dashboard-spotlight p-4 sm:p-6">
+        {loading ? (
+          <div className="py-5 flex items-center gap-3 text-xs text-slate-600 dark:text-slate-300">
+            <div className="w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+            <span>Carregando sua próxima escala...</span>
+          </div>
+        ) : spotlightEvent ? (
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 lg:gap-6">
+            <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
+              <div className="w-16 h-16 sm:w-24 sm:h-24 rounded-xl overflow-hidden shrink-0 border border-slate-200/80 dark:border-slate-700/80">
+                <MediaCover
+                  src={coverConsoleImg}
+                  alt={spotlightEvent.title}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                  <span className="dashboard-section-label">
+                    {upcomingVolunteerSchedule ? 'Sua próxima escala' : 'Próximo culto'}
+                  </span>
+                  <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+                  <span className="text-slate-600 dark:text-slate-300 font-medium">
+                    {spotlightEvent.type}
+                  </span>
+                  {spotlightSchedule && (
+                    <>
+                      <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+                      <span
+                        className={`font-semibold ${
+                          spotlightSchedule.status === 'Confirmado'
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : spotlightSchedule.status === 'Solicitou Troca'
+                            ? 'text-amber-700 dark:text-amber-400'
+                            : 'text-blue-700 dark:text-cyan-300'
+                        }`}
+                      >
+                        {spotlightSchedule.status}
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                <h2 className="text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-snug break-words">
+                  {spotlightEvent.title}
+                </h2>
+
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+                  <span className="tabular-nums font-semibold text-blue-700 dark:text-cyan-300">
+                    {formatDatePtBr(spotlightEvent.date)} às {spotlightEvent.startTime}
+                    {spotlightEvent.endTime ? ` até ${spotlightEvent.endTime}` : ''}
+                  </span>
+                  <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+                  <span className="break-words">{spotlightEvent.location}</span>
+                  {spotlightSchedule && (
+                    <>
+                      <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-100">
+                        Função: {spotlightSchedule.roleName}
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                {spotlightSchedule?.swapReason && (
+                  <p className="text-xs text-amber-700 dark:text-amber-300 pt-1">
+                    Troca solicitada: {spotlightSchedule.swapReason}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Direct Confirmation / Availability Actions */}
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 shrink-0">
+              {spotlightSchedule ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={actionLoading || spotlightSchedule.status === 'Confirmado'}
+                    onClick={() => handleConfirmSchedule(spotlightSchedule)}
+                    className={`inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                      spotlightSchedule.status === 'Confirmado'
+                        ? 'bg-emerald-600 text-white opacity-90 cursor-default'
+                        : 'bg-blue-600 hover:bg-blue-700 text-white'
+                    }`}
+                  >
+                    <CheckCircle2 size={15} />
+                    <span>
+                      {spotlightSchedule.status === 'Confirmado'
+                        ? 'Presença confirmada'
+                        : 'Confirmar presença'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={actionLoading}
+                    onClick={() => setSwapModalOpen(true)}
+                    className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 bg-white dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <RefreshCw size={14} />
+                    <span>Solicitar troca</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setProfileModalOpen(true)}
+                    className="inline-flex items-center gap-2 min-h-[42px] px-3.5 py-2 text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-cyan-300 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                    title="Meu Perfil, Lembretes 24h e Calendário de Disponibilidade"
+                  >
+                    <User size={14} />
+                    <span>Perfil e lembretes</span>
+                  </button>
+                </>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 mr-1">
+                    Disponibilidade:
+                  </span>
+                  <button
+                    type="button"
+                    disabled={actionLoading}
+                    onClick={() => handleSetAvailability('Disponível')}
+                    className={`min-h-[40px] px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap cursor-pointer ${
+                      userAvailability === 'Disponível'
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    Disponível
+                  </button>
+                  <button
+                    type="button"
+                    disabled={actionLoading}
+                    onClick={() => handleSetAvailability('Indisponível')}
+                    className={`min-h-[40px] px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap cursor-pointer ${
+                      userAvailability === 'Indisponível'
+                        ? 'bg-rose-600 text-white'
+                        : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    Indisponível
+                  </button>
+                  <button
+                    type="button"
+                    disabled={actionLoading}
+                    onClick={() => handleSetAvailability('Não tenho certeza')}
+                    className={`min-h-[40px] px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap cursor-pointer ${
+                      userAvailability === 'Não tenho certeza'
+                        ? 'bg-amber-600 text-white'
+                        : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    Dúvida
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <p className="dashboard-section-label">Sua próxima escala</p>
+              <p className="text-sm font-semibold text-slate-700 dark:text-slate-200 mt-1">
+                Nenhum culto ou ensaio agendado para os próximos dias.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('schedules')}
+              className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors whitespace-nowrap self-start cursor-pointer"
+            >
+              <span>Ver agenda completa</span>
+              <ArrowRight size={14} />
+            </button>
+          </div>
+        )}
+      </section>
+
+      {/* 3. REPERTÓRIOS RECENTES & PRÓXIMOS CULTOS (Spotify Editorial Visual Cards) */}
+      <section aria-label="Repertórios recentes e próximos cultos" className="space-y-3 sm:space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 sm:gap-4">
+          <div className="min-w-0">
+            <h2 className="dashboard-heading text-slate-900 dark:text-white leading-snug">
+              Repertórios recentes & próximos cultos
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+              Listas oficiais de louvor e programação da semana.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-4 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigate('repertoires')}
+              className="inline-flex items-center min-h-[36px] text-xs font-bold text-blue-600 dark:text-cyan-300 hover:underline whitespace-nowrap cursor-pointer"
+            >
+              Ver repertórios
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('schedules')}
+              className="inline-flex items-center min-h-[36px] text-xs font-bold text-slate-700 dark:text-slate-200 hover:underline whitespace-nowrap cursor-pointer"
+            >
+              Ver escalas
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+          {/* Repertórios Recentes (Large Cover Cards - 7 cols) */}
+          <div className="lg:col-span-7 flex flex-col">
+            {repertoiresLoading ? (
+              <div className="dashboard-surface p-6 sm:p-8 flex-1 flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
+                Carregando repertórios...
+              </div>
+            ) : recentRepertoires.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4 flex-1">
+                {recentRepertoires.slice(0, 2).map((rep, idx) => {
+                  const songList = (rep.songs || []).filter((s) => s.title?.trim());
+                  const coverSrc = COVER_IMAGES[idx % COVER_IMAGES.length];
+
+                  return (
+                    <button
+                      key={rep.id}
+                      type="button"
+                      onClick={() => onNavigate('repertoires')}
+                      className="dashboard-media-card text-left flex flex-col cursor-pointer group"
+                    >
+                      <div className="relative aspect-[16/10] w-full overflow-hidden">
+                        <MediaCover
+                          src={coverSrc}
+                          alt={rep.title}
+                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-103"
+                        />
+                        <div
+                          className="absolute inset-0 bg-gradient-to-t from-[#071024]/92 via-[#071024]/35 to-transparent"
+                          aria-hidden="true"
+                        />
+                        <div className="absolute bottom-3 left-3.5 right-3.5 text-white">
+                          <p className="text-xs font-semibold text-cyan-300 tabular-nums">
+                            {rep.date ? formatDatePtBr(rep.date) : 'Repertório oficial'}
+                            <span className="mx-1.5 text-white/40" aria-hidden="true">·</span>
+                            {songList.length} {songList.length === 1 ? 'música' : 'músicas'}
+                          </p>
+                          <h3 className="text-base font-extrabold tracking-tight line-clamp-2 sm:truncate mt-0.5">
+                            {rep.title}
+                          </h3>
+                        </div>
+                      </div>
+
+                      <div className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-2.5 sm:gap-3 w-full">
+                        {songList.length > 0 ? (
+                          <ul className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
+                            {songList.slice(0, 3).map((song, sIdx) => (
+                              <li
+                                key={`${rep.id}-${sIdx}`}
+                                className="py-1.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+                              >
+                                <span className="truncate font-medium text-slate-800 dark:text-slate-200">
+                                  <span className="tabular-nums text-slate-500 dark:text-slate-400 mr-2">{sIdx + 1}.</span>
+                                  {song.title}
+                                </span>
+                                {song.key && (
+                                  <span className="font-mono text-xs font-semibold text-blue-600 dark:text-cyan-300 shrink-0">
+                                    {song.key}
+                                  </span>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-xs text-slate-600 dark:text-slate-300">
+                            Abrir lista para visualizar músicas e cifras.
+                          </p>
+                        )}
+
+                        <div className="flex items-center justify-between text-xs font-bold text-blue-600 dark:text-cyan-300 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+                          <span>Abrir repertório</span>
+                          <ArrowRight size={14} />
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="dashboard-surface p-4 sm:p-6 flex-1 flex flex-col justify-between gap-4">
+                <div className="flex items-center gap-3.5 sm:gap-4">
+                  <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0">
+                    <MediaCover
+                      src={coverWorshipImg}
+                      alt="Repertórios do Ministério"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Nenhum repertório cadastrado ainda
+                    </h3>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                      Crie ou consulte as listas de músicas e cifras para os próximos cultos.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('repertoires')}
+                  className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 transition-colors self-start whitespace-nowrap cursor-pointer"
+                >
+                  <span>Acessar repertórios</span>
+                  <ArrowRight size={14} />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Próximos Cultos & Ensaios (5 cols) */}
+          <div className="lg:col-span-5 dashboard-surface p-4 sm:p-5 flex flex-col justify-between">
+            <div className="space-y-3 sm:space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                    Próximos cultos e ensaios
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                    {weekEvents.length} {weekEvents.length === 1 ? 'evento agendado' : 'eventos agendados'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('schedules')}
+                  className="inline-flex items-center min-h-[36px] text-xs font-bold text-blue-600 dark:text-cyan-300 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Ver escala
+                </button>
+              </div>
+
+              {weekEvents.length > 0 ? (
+                <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  {weekEvents.slice(0, 3).map((ev) => (
+                    <div key={ev.id} className="py-2.5 sm:py-3 first:pt-0 last:pb-0 space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs">
+                        <span className="font-semibold text-blue-600 dark:text-cyan-300 tabular-nums">
+                          {formatDatePtBr(ev.date)} · {ev.startTime}
+                        </span>
+                        <span className="text-xs text-slate-600 dark:text-slate-300">
+                          {ev.type}
+                        </span>
+                      </div>
+                      <p className="text-sm font-bold text-slate-900 dark:text-slate-100 break-words sm:truncate">
+                        {ev.title}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+                        <span className="inline-flex items-center gap-1 min-w-0">
+                          <MapPin size={12} className="shrink-0" />
+                          <span className="break-words sm:truncate">{ev.location}</span>
+                        </span>
+                        {ev.rehearsalTimes && (
+                          <span className="inline-flex items-center gap-1 text-blue-700 dark:text-cyan-300 font-medium">
+                            <Volume2 size={12} className="shrink-0" />
+                            <span>Passagem: {ev.rehearsalTimes}</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-6 text-center text-xs text-slate-600 dark:text-slate-300">
+                  Nenhum evento agendado para a semana.
+                </div>
+              )}
+
+              {nextEvent && !spotlightSchedule && (
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 text-xs text-slate-600 dark:text-slate-300">
+                  Sua disponibilidade para <strong className="text-slate-800 dark:text-slate-100">{nextEvent.title}</strong>: {userAvailability || 'Não respondida'}.
+                </div>
+              )}
+            </div>
+
+            <div className="pt-3.5 mt-3.5 sm:pt-4 sm:mt-4 border-t border-slate-100 dark:border-slate-800/80 grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => onNavigate('schedules')}
+                className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Escala completa
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('songs')}
+                className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Acervo de músicas
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. ATALHOS RÁPIDOS COMPACTOS (Spotify Quick-Access Grid) */}
+      <section aria-label="Atalhos rápidos" className="space-y-3">
+        <h2 className="dashboard-heading text-slate-900 dark:text-white">
+          Atalhos rápidos
+        </h2>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+          {compactShortcuts.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={item.action}
+                className="dashboard-tile group"
+              >
+                <div className="flex items-center justify-between w-full sm:w-auto">
+                  <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center shrink-0 ${item.accent}`}>
+                    <Icon size={17} />
+                  </div>
+                  <ArrowRight size={14} className="dashboard-tile-arrow sm:hidden" aria-hidden="true" />
+                </div>
+                <div className="min-w-0 w-full sm:flex-1">
+                  <p className="dashboard-tile-title text-slate-900 dark:text-white">
+                    {item.title}
+                  </p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums leading-snug">
+                    {item.meta}
+                  </p>
+                </div>
+                <ArrowRight size={14} className="dashboard-tile-arrow hidden sm:block" aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 5. TAREFAS, DEVOCIONAIS, COMUNICADOS & ADMINISTRAÇÃO */}
+      <section aria-label="Operação, Devocionais e Comunicados" className="space-y-3 sm:space-y-4">
+        <div>
+          <h2 className="dashboard-heading text-slate-900 dark:text-white">
+            Acompanhamento do ministério
+          </h2>
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+            Tarefas da equipe, palavra devocional e mural de comunicados.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 items-stretch">
+          {/* CARD 1: Tarefas do Ministério */}
+          <div className="dashboard-surface p-4 sm:p-5 flex flex-col justify-between">
+            <div className="space-y-3 sm:space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    Tarefas da equipe
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                    {pendingTasksList.length} pendentes
+                  </p>
+                </div>
+                <ListTodo size={18} className="text-blue-600 dark:text-cyan-300 shrink-0" aria-hidden="true" />
+              </div>
+
+              <div className="flex flex-wrap min-[400px]:flex-nowrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-lg">
+                <button
+                  type="button"
+                  onClick={() => setTaskFilter('pendentes')}
+                  className={`flex-1 min-h-[36px] py-1.5 px-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                    taskFilter === 'pendentes'
+                      ? 'bg-white dark:bg-[#0d1629] text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
-                  Status: {upcomingVolunteerSchedule.status}
-                </span>
+                  Pendentes ({pendingTasksList.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTaskFilter('todas')}
+                  className={`flex-1 min-h-[36px] py-1.5 px-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                    taskFilter === 'todas'
+                      ? 'bg-white dark:bg-[#0d1629] text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  Todas ({allTasks.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTaskFilter('concluidas')}
+                  className={`flex-1 min-h-[36px] py-1.5 px-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                    taskFilter === 'concluidas'
+                      ? 'bg-white dark:bg-[#0d1629] text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  Feitas ({completedTasksList.length})
+                </button>
               </div>
 
-              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-                {upcomingVolunteerEvent.title}
-              </h2>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                {tasksLoading ? (
+                  <div className="py-5 text-center text-xs text-slate-500 dark:text-slate-400">
+                    Carregando tarefas...
+                  </div>
+                ) : displayedTasks.length > 0 ? (
+                  displayedTasks.slice(0, 4).map((t) => {
+                    const isMyTask = t.assigneeId === user?.uid;
+                    const isDone = t.status === 'Concluída';
 
-              <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs text-slate-600 dark:text-slate-400">
-                <span className="flex items-center gap-1.5 font-semibold text-blue-600 dark:text-blue-400">
-                  <Calendar size={14} />
-                  <span className="tabular-nums">
-                    {formatDatePtBr(upcomingVolunteerEvent.date)} às {upcomingVolunteerEvent.startTime}
-                    {upcomingVolunteerEvent.endTime ? ` até ${upcomingVolunteerEvent.endTime}` : ''}
-                  </span>
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <MapPin size={14} className="text-slate-400" />
-                  {upcomingVolunteerEvent.location}
-                </span>
-                <span className="px-2 py-0.5 bg-slate-100 dark:bg-slate-800 rounded-md font-semibold text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
-                  Função: <span className="text-blue-600 dark:text-blue-400">{upcomingVolunteerSchedule.roleName}</span>
-                </span>
+                    return (
+                      <div key={t.id} className="py-2.5 first:pt-0 last:pb-0 flex items-start gap-2.5">
+                        <button
+                          type="button"
+                          onClick={(e) => handleToggleTaskStatus(t, e)}
+                          title={isDone ? 'Reabrir tarefa' : 'Marcar como concluída'}
+                          aria-label={isDone ? `Reabrir ${t.title}` : `Concluir ${t.title}`}
+                          className="mt-0.5 p-1 -m-1 text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-cyan-300 transition-colors shrink-0 cursor-pointer"
+                        >
+                          {isDone ? (
+                            <CheckSquare size={18} className="text-emerald-600 dark:text-emerald-400" />
+                          ) : (
+                            <Square size={18} />
+                          )}
+                        </button>
+
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className={`text-xs font-semibold break-words sm:truncate ${
+                              isDone
+                                ? 'line-through text-slate-500 dark:text-slate-400'
+                                : 'text-slate-900 dark:text-slate-100'
+                            }`}
+                          >
+                            {t.title}
+                          </p>
+                          <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums">
+                            {isMyTask ? 'Sua tarefa' : t.assigneeName || 'Equipe Geral'}
+                            {t.dueDate ? ` · ${formatDatePtBr(t.dueDate)}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="py-5 text-center text-xs text-slate-600 dark:text-slate-300">
+                    {taskFilter === 'concluidas'
+                      ? 'Nenhuma tarefa concluída ainda.'
+                      : 'Nenhuma pendência aberta.'}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('tasks')}
+              className="pt-3 mt-3 sm:mt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between min-h-[38px] text-xs font-bold text-blue-600 dark:text-cyan-300 hover:underline w-full cursor-pointer"
+            >
+              <span>Abrir painel de tarefas</span>
+              <ArrowRight size={14} />
+            </button>
+          </div>
+
+          {/* CARD 2: Comunicados & Avisos */}
+          <div className="dashboard-surface p-4 sm:p-5 flex flex-col justify-between">
+            <div className="space-y-3 sm:space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    Avisos e comunicados
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                    {urgentAnnouncementsList.length > 0
+                      ? `${urgentAnnouncementsList.length} prioritário${urgentAnnouncementsList.length > 1 ? 's' : ''}`
+                      : 'Mural atualizado'}
+                  </p>
+                </div>
+                <Bell size={18} className="text-blue-600 dark:text-cyan-300 shrink-0" aria-hidden="true" />
               </div>
 
-              {upcomingVolunteerSchedule.swapReason && (
-                <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-500/10 p-2 rounded-xl border border-amber-500/20">
-                  <strong>Troca Solicitada:</strong> {upcomingVolunteerSchedule.swapReason}
+              <div className="flex flex-wrap min-[400px]:flex-nowrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-lg">
+                <button
+                  type="button"
+                  onClick={() => setAnnFilter('urgentes')}
+                  className={`flex-1 min-h-[36px] py-1.5 px-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                    annFilter === 'urgentes'
+                      ? 'bg-white dark:bg-[#0d1629] text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  Urgentes ({urgentAnnouncementsList.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAnnFilter('recentes')}
+                  className={`flex-1 min-h-[36px] py-1.5 px-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                    annFilter === 'recentes'
+                      ? 'bg-white dark:bg-[#0d1629] text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  Recentes ({recentAnnouncementsList.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAnnFilter('todos')}
+                  className={`flex-1 min-h-[36px] py-1.5 px-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                    annFilter === 'todos'
+                      ? 'bg-white dark:bg-[#0d1629] text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  Todos ({allAnnouncements.length})
+                </button>
+              </div>
+
+              <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                {displayedAnnouncements.length > 0 ? (
+                  displayedAnnouncements.slice(0, 3).map((ann) => (
+                    <button
+                      key={ann.id}
+                      type="button"
+                      onClick={() => onNavigate('announcements')}
+                      className="w-full text-left py-2.5 first:pt-0 last:pb-0 space-y-0.5 hover:opacity-80 transition-opacity cursor-pointer"
+                    >
+                      <p className="text-xs text-slate-600 dark:text-slate-300">
+                        <span
+                          className={`font-semibold ${
+                            ann.importance === 'Urgente'
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : ann.importance === 'Importante'
+                              ? 'text-amber-700 dark:text-amber-400'
+                              : 'text-blue-600 dark:text-cyan-300'
+                          }`}
+                        >
+                          {ann.importance}
+                        </span>
+                        <span className="mx-1.5" aria-hidden="true">·</span>
+                        <span>{ann.referenceMonth || (ann.date ? formatDatePtBr(ann.date) : '')}</span>
+                      </p>
+                      <p className="text-xs font-bold text-slate-900 dark:text-slate-100 break-words sm:truncate">
+                        {ann.title}
+                      </p>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-1">
+                        {ann.description}
+                      </p>
+                    </button>
+                  ))
+                ) : (
+                  <div className="py-5 text-center text-xs text-slate-600 dark:text-slate-300">
+                    Nenhum comunicado neste filtro.
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('announcements')}
+              className="pt-3 mt-3 sm:mt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between min-h-[38px] text-xs font-bold text-blue-600 dark:text-cyan-300 hover:underline w-full cursor-pointer"
+            >
+              <span>Acessar mural de avisos</span>
+              <ArrowRight size={14} />
+            </button>
+          </div>
+
+          {/* CARD 3: Devocionais & Edificação */}
+          <div className="dashboard-surface p-4 sm:p-5 flex flex-col justify-between">
+            <div className="space-y-3 sm:space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    Devocionais do ministério
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    Palavra e alinhamento espiritual
+                  </p>
+                </div>
+                <BookOpen size={18} className="text-blue-600 dark:text-cyan-300 shrink-0" aria-hidden="true" />
+              </div>
+
+              <div className="relative h-28 rounded-xl overflow-hidden border border-slate-200/70 dark:border-slate-800">
+                <MediaCover
+                  src={coverPianoImg}
+                  alt="Devocionais do Ministério de Louvor"
+                  className="w-full h-full object-cover"
+                />
+                <div
+                  className="absolute inset-0 bg-gradient-to-t from-[#071024]/85 via-[#071024]/30 to-transparent"
+                  aria-hidden="true"
+                />
+                <div className="absolute bottom-2.5 left-3 right-3 text-white">
+                  <p className="text-xs font-semibold text-cyan-300">
+                    {recentDevotional?.bibleRef || 'Edificação semanal'}
+                  </p>
+                  <p className="text-xs font-bold line-clamp-2 sm:truncate">
+                    {recentDevotional?.title || 'Reflexões para a equipe de louvor'}
+                  </p>
+                </div>
+              </div>
+
+              {recentDevotional ? (
+                <div className="space-y-1">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                    {recentDevotional.date ? formatDatePtBr(recentDevotional.date) : 'Publicado'}
+                    {recentDevotional.authorName ? ` · ${recentDevotional.authorName}` : ''}
+                  </p>
+                  <p className="text-xs text-slate-700 dark:text-slate-300 line-clamp-3 leading-relaxed">
+                    {recentDevotional.content}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                  Acesse os devocionais publicados pela liderança, registre sua leitura e participe das reflexões da equipe.
                 </p>
               )}
             </div>
 
-            {/* Direct Action Buttons: Confirm Presence & Request Swap */}
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <button
-                type="button"
-                disabled={actionLoading || upcomingVolunteerSchedule.status === 'Confirmado'}
-                onClick={() => handleConfirmSchedule(upcomingVolunteerSchedule)}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all shadow-xs cursor-pointer ${
-                  upcomingVolunteerSchedule.status === 'Confirmado'
-                    ? 'bg-emerald-600 text-white cursor-default opacity-90'
-                    : 'bg-emerald-600 hover:bg-emerald-700 text-white hover:scale-102'
-                }`}
-              >
-                <CheckCircle2 size={15} />
-                <span>
-                  {upcomingVolunteerSchedule.status === 'Confirmado' ? 'Confirmado' : 'Confirmar Presença'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                disabled={actionLoading}
-                onClick={() => setSwapModalOpen(true)}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 rounded-xl text-xs font-semibold transition-all cursor-pointer"
-              >
-                <RefreshCw size={14} />
-                <span>Solicitar Troca</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setProfileModalOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-medium transition-all border border-slate-200 dark:border-slate-700 cursor-pointer"
-                title="Meu Perfil, Lembretes 24h e Calendário de Disponibilidade"
-              >
-                <User size={14} className="text-blue-500" />
-                <span>Disponibilidade</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('devotionals')}
+              className="pt-3 mt-3 sm:mt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between min-h-[38px] text-xs font-bold text-blue-600 dark:text-cyan-300 hover:underline w-full cursor-pointer"
+            >
+              <span>Ler devocionais</span>
+              <ArrowRight size={14} />
+            </button>
           </div>
-        </section>
-      )}
+        </div>
+      </section>
 
-      {/* MENU PRINCIPAL: Grid de Botões Responsivo */}
-      {(() => {
-        const pendingTasksCount = allTasks.filter((t) => t.status === 'Pendente').length;
-        const urgentAnnouncementsCount = allAnnouncements.filter(
-          (a) => a.importance === 'Urgente' || a.importance === 'Importante'
-        ).length;
-        const currentMonthNumber = new Date().getMonth() + 1;
-        const currentMonthName = new Date().toLocaleString('pt-BR', { month: 'long' });
-
-        const birthdayMembers = sortMembersByBirthday(members, currentMonthNumber).map((b) => b.member);
-
-        const menuGridButtons = [
-          {
-            id: 'schedules',
-            title: 'Escalas & Cultos',
-            subtitle: 'Consulte escalas e confirme presença',
-            badge: weekEvents.length > 0 ? `${weekEvents.length} nesta semana` : null,
-            badgeColor: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
-            icon: <Calendar size={20} />,
-            iconBg: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20',
-            action: () => onNavigate('schedules'),
-          },
-          {
-            id: 'repertoires',
-            title: 'Repertórios',
-            subtitle: 'Músicas e cifras oficiais por culto',
-
-            icon: <Music size={20} />,
-            iconBg: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20',
-            action: () => onNavigate('repertoires'),
-          },
-          {
-            id: 'songs',
-            title: 'Biblioteca de Músicas',
-            subtitle: 'Acervo geral, tons e links YouTube',
-
-            icon: <FileText size={20} />,
-            iconBg: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20',
-            action: () => onNavigate('songs'),
-          },
-          {
-            id: 'devotionals',
-            title: 'Devocionais',
-            subtitle: 'Palavra bíblica, edificação e reflexões',
-
-            icon: <BookOpen size={20} />,
-            iconBg: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20',
-            action: () => onNavigate('devotionals'),
-          },
-          {
-            id: 'announcements',
-            title: 'Mural de Avisos',
-            subtitle: 'Comunicados e orientações do ministério',
-            badge: urgentAnnouncementsCount > 0 ? `${urgentAnnouncementsCount} urgente${urgentAnnouncementsCount > 1 ? 's' : ''}` : null,
-            badgeColor: urgentAnnouncementsCount > 0 ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20' : 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20',
-            icon: <Clock size={20} />,
-            iconBg: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20',
-            action: () => onNavigate('announcements'),
-          },
-          {
-            id: 'tasks',
-            title: 'Tarefas da Equipe',
-            subtitle: 'Checklists de palco, som e organização',
-            badge: pendingTasksCount > 0 ? `${pendingTasksCount} pendente${pendingTasksCount > 1 ? 's' : ''}` : 'Em dia',
-            badgeColor: pendingTasksCount > 0 ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
-            icon: <ListTodo size={20} />,
-            iconBg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20',
-            action: () => onNavigate('tasks'),
-          },
-          {
-            id: 'birthdays',
-            title: 'Aniversariantes',
-            subtitle: `Comemorações e aniversários em ${currentMonthName}`,
-            badge: birthdayMembers.length > 0 ? `${birthdayMembers.length} no mês` : null,
-            badgeColor: 'bg-pink-500/10 text-pink-600 dark:text-pink-400 border-pink-500/20',
-            icon: <Cake size={20} />,
-            iconBg: 'bg-pink-500/10 text-pink-600 dark:text-pink-400 border border-pink-500/20',
-            action: () => setBirthdayModalOpen(true),
-          },
-          ...(isAdmin || isLeadership
-            ? [
-                {
-                  id: 'attendance',
-                  title: 'Relatório de Presença',
-                  subtitle: 'Assiduidade, presenças e trocas abertas',
-
-                  icon: <UserCheck size={20} />,
-                  iconBg: 'bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20',
-                  action: () => onNavigate('attendance'),
-                },
-                {
-                  id: 'admin',
-                  title: 'Administração & Equipe',
-                  subtitle: 'Funções oficiais, membros e escalas',
-
-                  icon: <Shield size={20} />,
-                  iconBg: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20',
-                  action: () => onNavigate('admin'),
-                },
-              ]
-            : []),
-          {
-            id: 'help',
-            title: 'Ajuda & Orientações',
-            subtitle: 'Regras, manual do voluntário e contatos',
-
-            icon: <HelpCircle size={20} />,
-            iconBg: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20',
-            action: () => onNavigate('help'),
-          },
-        ];
-
-        return (
-          <section aria-label="Menu Principal do Ministério" className="space-y-3">
-            <h2 className="dashboard-heading">Acessos rápidos</h2>
-
-            {/* Grid de Botões / Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
-              {menuGridButtons.map((btn) => (
-                <button
-                  key={btn.id}
-                  type="button"
-                  onClick={btn.action}
-                  className="dashboard-tile group"
-                >
-                  <div className="flex items-start justify-between gap-2 w-full">
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${btn.iconBg}`}>
-                      {btn.icon}
-                    </div>
-                    {btn.badge && (
-                      <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border truncate max-w-[110px] ${btn.badgeColor}`}>
-                        {btn.badge}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="mt-3 space-y-0.5 w-full">
-                    <h3 className="dashboard-tile-title">
-                      {btn.title} <ArrowRight aria-hidden="true" size={14} className="dashboard-tile-arrow" />
-                    </h3>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-snug">
-                      {btn.subtitle}
-                    </p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </section>
-        );
-      })()}
-
-      {/* DASHBOARD DE VISÃO GERAL: Próximos Ensaios e Cultos, Tarefas Pendentes e Avisos Urgentes */}
-      {(() => {
-        // Computed task lists
-        const pendingTasksList = allTasks.filter((t) => t.status === 'Pendente');
-        const completedTasksList = allTasks.filter((t) => t.status === 'Concluída');
-        const displayedTasks =
-          taskFilter === 'pendentes'
-            ? pendingTasksList
-            : taskFilter === 'concluidas'
-            ? completedTasksList
-            : allTasks;
-
-        // Computed announcement lists
-        const urgentAnnouncementsList = allAnnouncements.filter(
-          (a) => a.importance === 'Urgente' || a.importance === 'Importante'
-        );
-        const nowTime = new Date().getTime();
-        const recentAnnouncementsList = allAnnouncements.filter((a) => {
-          const rawDate = a.date || a.createdAt;
-          if (!rawDate) return false;
-          const d = new Date(rawDate);
-          if (isNaN(d.getTime())) return false;
-          return Math.abs(nowTime - d.getTime()) <= 7 * 24 * 60 * 60 * 1000;
-        });
-        const displayedAnnouncements =
-          annFilter === 'urgentes'
-            ? urgentAnnouncementsList
-            : annFilter === 'recentes'
-            ? recentAnnouncementsList
-            : allAnnouncements;
-
-        return (
-          <section aria-label="Visão Geral do Ministério" className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-sky-600 dark:text-sky-400 uppercase tracking-wider mb-0.5">
-                  <Sparkles size={13} />
-                  <span>Painel de Atividades & Alinhamento</span>
-                </div>
-                <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <span>Visão Geral do Ministério</span>
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Resumo dinâmico dos cultos e ensaios da semana, tarefas da equipe e comunicados prioritários.
-                </p>
-              </div>
-              <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500 hidden sm:inline-block">
-                Dados do ambiente local
-              </span>
-            </div>
-
-            {/* 3 Informative Cards Grid (3 cols on desktop, 1 col on mobile) */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-              {/* CARD 1: Próximos Ensaios e Cultos com Atalhos Diretos */}
-              <div className="bg-white dark:bg-[#0c1322] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-2xs flex flex-col justify-between hover:border-blue-500/40 transition-all">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0">
-                        <Clock size={16} />
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
-                          Próximos Ensaios & Cultos
-                        </h3>
-                        <p className="text-[10px] text-slate-400 dark:text-slate-500">
-                          Agenda da semana
-                        </p>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                      {weekEvents.length} {weekEvents.length === 1 ? 'evento' : 'eventos'}
-                    </span>
-                  </div>
-
-                  {/* List of week events */}
-                  <div className="space-y-2 pt-1">
-                    {weekEvents.length > 0 ? (
-                      weekEvents.slice(0, 3).map((ev) => (
-                        <div
-                          key={ev.id}
-                          className="p-3 rounded-xl bg-slate-50 dark:bg-slate-850 hover:bg-blue-50/40 dark:hover:bg-slate-800 border border-slate-100 dark:border-slate-800 transition-colors space-y-1.5"
-                        >
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1">
-                              <Clock size={12} />
-                              <span className="tabular-nums">{formatDatePtBr(ev.date)} às {ev.startTime}</span>
-                            </span>
-                            <span className="text-[10px] font-bold uppercase px-1.5 py-0.2 rounded bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                              {ev.type}
-                            </span>
-                          </div>
-
-                          <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
-                            {ev.title}
-                          </p>
-
-                          {/* Rehearsal times highlighted if present */}
-                          {ev.rehearsalTimes && (
-                            <div className="text-[11px] font-medium text-indigo-700 dark:text-indigo-300 bg-indigo-50/80 dark:bg-indigo-950/40 px-2 py-0.5 rounded-md flex items-center gap-1">
-                              <Volume2 size={11} />
-                              <span>Passagem: {ev.rehearsalTimes}</span>
-                            </div>
-                          )}
-
-                          {/* Location & notes */}
-                          <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-0.5">
-                            <span className="flex items-center gap-1 truncate max-w-[150px]">
-                              <MapPin size={11} className="text-slate-400 shrink-0" />
-                              <span className="truncate">{ev.location}</span>
-                            </span>
-                            {ev.notes && (
-                              <span className="text-[10px] text-slate-400 dark:text-slate-500 italic truncate max-w-[120px]">
-                                {ev.notes}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="py-6 px-3 text-center rounded-xl bg-slate-50/50 dark:bg-slate-850/50 border border-dashed border-slate-200 dark:border-slate-800">
-                        <Music size={20} className="mx-auto text-slate-400 mb-1.5 opacity-60" />
-                        <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                          Nenhum evento agendado para a semana
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Direct Action Shortcuts: Ver Escala & Ver Repertório */}
-                <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('schedules')}
-                    className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 border border-blue-500/20 transition-colors cursor-pointer"
-                  >
-                    <Calendar size={13} className="shrink-0" />
-                    <span>Ver Escala</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('repertoires')}
-                    className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-750 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
-                  >
-                    <Music size={13} className="shrink-0 text-slate-400" />
-                    <span>Repertório</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* CARD 2: Tarefas Pendentes com Filtros Interativos */}
-              <div className="bg-white dark:bg-[#0c1322] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-2xs flex flex-col justify-between hover:border-amber-500/40 transition-all">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center shrink-0">
-                        <ListTodo size={16} />
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
-                          Tarefas do Ministério
-                        </h3>
-                        <p className="text-[10px] text-slate-400 dark:text-slate-500">
-                          Checklist operacional
-                        </p>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                      {pendingTasksList.length} pendentes
-                    </span>
-                  </div>
-
-                  {/* Filter segmented buttons */}
-                  <div className="flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-slate-800 rounded-lg">
-                    <button
-                      type="button"
-                      onClick={() => setTaskFilter('pendentes')}
-                      className={`flex-1 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                        taskFilter === 'pendentes'
-                          ? 'bg-white dark:bg-[#0c1322] text-slate-900 dark:text-slate-100 shadow-xs'
-                          : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
-                      }`}
-                    >
-                      Pendentes ({pendingTasksList.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTaskFilter('todas')}
-                      className={`flex-1 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                        taskFilter === 'todas'
-                          ? 'bg-white dark:bg-[#0c1322] text-slate-900 dark:text-slate-100 shadow-xs'
-                          : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
-                      }`}
-                    >
-                      Todas ({allTasks.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTaskFilter('concluidas')}
-                      className={`flex-1 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                        taskFilter === 'concluidas'
-                          ? 'bg-white dark:bg-[#0c1322] text-slate-900 dark:text-slate-100 shadow-xs'
-                          : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
-                      }`}
-                    >
-                      Feitas ({completedTasksList.length})
-                    </button>
-                  </div>
-
-                  {/* Tasks List */}
-                  <div className="space-y-2 pt-1">
-                    {tasksLoading ? (
-                      <div className="py-6 text-center text-xs text-slate-400">
-                        <div className="w-4 h-4 border-2 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto mb-1" />
-                        Carregando tarefas...
-                      </div>
-                    ) : displayedTasks.length > 0 ? (
-                      displayedTasks.slice(0, 3).map((t) => {
-                        const isMyTask = t.assigneeId === user?.uid;
-                        const isDone = t.status === 'Concluída';
-
-                        return (
-                          <div
-                            key={t.id}
-                            className={`p-2.5 rounded-xl border transition-colors flex items-start gap-2.5 ${
-                              isDone
-                                ? 'bg-slate-50/60 dark:bg-slate-850/60 border-slate-100 dark:border-slate-800 opacity-70'
-                                : isMyTask
-                                ? 'bg-amber-50/40 dark:bg-amber-950/20 border-amber-200/50 dark:border-amber-800/40'
-                                : 'bg-slate-50 dark:bg-slate-850 border-slate-100 dark:border-slate-800'
-                            }`}
-                          >
-                            <button
-                              type="button"
-                              onClick={(e) => handleToggleTaskStatus(t, e)}
-                              title={isDone ? 'Reabrir tarefa' : 'Marcar como concluída'}
-                              className="mt-0.5 text-slate-400 hover:text-emerald-500 transition-colors shrink-0 cursor-pointer"
-                            >
-                              {isDone ? (
-                                <CheckSquare size={16} className="text-emerald-600 dark:text-emerald-400" />
-                              ) : (
-                                <Square size={16} className="hover:text-amber-500" />
-                              )}
-                            </button>
-
-                            <div className="min-w-0 flex-1 space-y-0.5">
-                              <p
-                                className={`text-xs font-semibold truncate ${
-                                  isDone
-                                    ? 'line-through text-slate-400 dark:text-slate-500'
-                                    : 'text-slate-800 dark:text-slate-200'
-                                }`}
-                              >
-                                {t.title}
-                              </p>
-                              <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                                {isMyTask ? (
-                                  <span className="px-1.5 py-0.2 rounded font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                                    Sua Tarefa
-                                  </span>
-                                ) : (
-                                  <span className="text-slate-500 dark:text-slate-400 truncate max-w-[110px]">
-                                    {t.assigneeName || 'Equipe Geral'}
-                                  </span>
-                                )}
-                                {t.dueDate && (
-                                  <span className="text-slate-400 dark:text-slate-500">
-                                    • {formatDatePtBr(t.dueDate)}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })
-                    ) : (
-                      <div className="py-6 px-3 text-center rounded-xl bg-slate-50/50 dark:bg-slate-850/50 border border-dashed border-slate-200 dark:border-slate-800">
-                        <CheckCircle2 size={20} className="mx-auto text-emerald-500 mb-1.5" />
-                        <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          {taskFilter === 'concluidas'
-                            ? 'Nenhuma tarefa concluída ainda'
-                            : 'Nenhuma pendência aberta'}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Card Footer Button */}
-                <button
-                  type="button"
-                  onClick={() => onNavigate('tasks')}
-                  className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 transition-colors w-full group cursor-pointer"
-                >
-                  <span>Abrir Painel de Tarefas</span>
-                  <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
-                </button>
-              </div>
-
-              {/* CARD 3: Avisos Urgentes com Filtros */}
-              <div className="bg-white dark:bg-[#0c1322] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-2xs flex flex-col justify-between hover:border-rose-500/40 transition-all">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                        urgentAnnouncementsList.length > 0
-                          ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
-                          : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                      }`}>
-                        {urgentAnnouncementsList.length > 0 ? (
-                          <AlertTriangle size={16} />
-                        ) : (
-                          <CheckCircle2 size={16} />
-                        )}
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
-                          Avisos & Comunicados
-                        </h3>
-                        <p className="text-[10px] text-slate-400 dark:text-slate-500">
-                          Mural da liderança
-                        </p>
-                      </div>
-                    </div>
-                    <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border ${
-                      urgentAnnouncementsList.length > 0
-                        ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
-                        : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                    }`}>
-                      {urgentAnnouncementsList.length > 0
-                        ? `${urgentAnnouncementsList.length} ${urgentAnnouncementsList.length === 1 ? 'urgente' : 'urgentes'}`
-                        : 'Em dia'}
-                    </span>
-                  </div>
-
-                  {/* Filter segmented buttons */}
-                  <div className="flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-slate-800 rounded-lg">
-                    <button
-                      type="button"
-                      onClick={() => setAnnFilter('urgentes')}
-                      className={`flex-1 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                        annFilter === 'urgentes'
-                          ? 'bg-white dark:bg-[#0c1322] text-slate-900 dark:text-slate-100 shadow-xs'
-                          : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
-                      }`}
-                    >
-                      Urgentes ({urgentAnnouncementsList.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAnnFilter('recentes')}
-                      className={`flex-1 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                        annFilter === 'recentes'
-                          ? 'bg-white dark:bg-[#0c1322] text-slate-900 dark:text-slate-100 shadow-xs'
-                          : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
-                      }`}
-                    >
-                      Recentes ({recentAnnouncementsList.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAnnFilter('todos')}
-                      className={`flex-1 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                        annFilter === 'todos'
-                          ? 'bg-white dark:bg-[#0c1322] text-slate-900 dark:text-slate-100 shadow-xs'
-                          : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
-                      }`}
-                    >
-                      Todos ({allAnnouncements.length})
-                    </button>
-                  </div>
-
-                  {/* Announcements List */}
-                  <div className="space-y-2 pt-1">
-                    {displayedAnnouncements.length > 0 ? (
-                      displayedAnnouncements.slice(0, 3).map((ann) => {
-                        const isUrgent = ann.importance === 'Urgente' || ann.importance === 'Importante';
-
-                        return (
-                          <div
-                            key={ann.id}
-                            onClick={() => onNavigate('announcements')}
-                            className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-100 dark:border-slate-800 transition-colors cursor-pointer space-y-1"
-                          >
-                            <div className="flex items-center justify-between text-xs">
-                              <span
-                                className={`text-[10px] font-bold uppercase px-1.5 py-0.2 rounded flex items-center gap-1 ${
-                                  ann.importance === 'Urgente'
-                                    ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
-                                    : ann.importance === 'Importante'
-                                    ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
-                                    : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-                                }`}
-                              >
-                                {isUrgent && <AlertTriangle size={10} />}
-                                <span>{ann.importance}</span>
-                              </span>
-                              <span className="text-[10px] text-slate-400 dark:text-slate-500">
-                                {ann.referenceMonth || (ann.date ? formatDatePtBr(ann.date) : '')}
-                              </span>
-                            </div>
-                            <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
-                              {ann.title}
-                            </p>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 leading-snug">
-                              {ann.description}
-                            </p>
-                          </div>
-                        );
-                      })
-                    ) : (
-                      <div className="py-6 px-3 text-center rounded-xl bg-slate-50/50 dark:bg-slate-850/50 border border-dashed border-slate-200 dark:border-slate-800">
-                        <CheckCircle2 size={20} className="mx-auto text-emerald-500 mb-1.5" />
-                        <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Nenhum comunicado no filtro
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Card Footer Button */}
-                <button
-                  type="button"
-                  onClick={() => onNavigate('announcements')}
-                  className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-bold text-rose-600 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-300 transition-colors w-full group"
-                >
-                  <span>Acessar Mural Completo de Avisos</span>
-                  <ArrowRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
-                </button>
-              </div>
-            </div>
-          </section>
-        );
-      })()}
-
-      {/* DASHBOARD DE ENGAJAMENTO DA EQUIPE (Restrito a Admin e Coordenador(a)) */}
+      {/* ADMINISTRAÇÃO & ENGAJAMENTO DA EQUIPE (Restrito a Admin e Liderança) */}
       {(isAdmin || isLeadership) && (
         <section
-          aria-label="Dashboard de Engajamento da Equipe"
-          className="bg-white dark:bg-[#0c1322] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-5 sm:p-6 shadow-2xs space-y-5 transition-all"
+          aria-label="Administração e Engajamento da Equipe"
+          className="dashboard-surface p-4 sm:p-6 space-y-4 sm:space-y-5"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 mb-1.5">
-                <Activity size={12} />
-                <span>Métricas de Liderança (Últimos 30 Dias)</span>
-              </div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <TrendingUp size={18} className="text-blue-600 dark:text-blue-400" />
-                <span>Engajamento & Assiduidade da Equipe</span>
+              <p className="dashboard-section-label">
+                Liderança · Últimos 30 dias
+              </p>
+              <h2 className="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2 mt-0.5">
+                <TrendingUp size={18} className="text-blue-600 dark:text-cyan-300 shrink-0" />
+                <span>Engajamento e administração</span>
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Acompanhamento consolidado de presenças confirmadas em escalas e leituras de devocionais.
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                Presenças confirmadas, leituras devocionais e acesso direto ao painel administrativo.
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700/60">
-                Exclusivo Liderança
-              </span>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => onNavigate('attendance')}
+                className="min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Relatório de presenças
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('admin')}
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Shield size={14} />
+                <span>Painel administrativo</span>
+              </button>
             </div>
           </div>
 
-          {/* Quick Metrics Badges */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-3.5 bg-slate-50 dark:bg-slate-850 rounded-xl border border-slate-200/80 dark:border-slate-800/80 shadow-2xs">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
-                Presenças Confirmadas
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+            <div className="min-w-0 p-3 sm:p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 block leading-snug">
+                Presenças confirmadas
               </span>
-              <span className="text-xl sm:text-2xl font-black text-blue-600 dark:text-blue-400 block mt-0.5">
+              <span className="text-2xl font-extrabold text-blue-600 dark:text-cyan-300 block mt-1 tabular-nums">
                 {engagementTotals.totalPresencas}
               </span>
-              <span className="text-[10px] text-slate-400 block mt-0.5">Últimos 30 dias</span>
+              <span className="text-xs text-slate-600 dark:text-slate-300 block mt-0.5">Últimos 30 dias</span>
             </div>
 
-            <div className="p-3.5 bg-slate-50 dark:bg-slate-850 rounded-xl border border-slate-200/80 dark:border-slate-800/80 shadow-2xs">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
-                Leituras Devocionais
+            <div className="min-w-0 p-3 sm:p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 block leading-snug">
+                Leituras devocionais
               </span>
-              <span className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 block mt-0.5">
+              <span className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 block mt-1 tabular-nums">
                 {engagementTotals.totalLeituras}
               </span>
-              <span className="text-[10px] text-slate-400 block mt-0.5">Confirmações no app</span>
+              <span className="text-xs text-slate-600 dark:text-slate-300 block mt-0.5">Confirmações no app</span>
             </div>
 
-            <div className="p-3.5 bg-slate-50 dark:bg-slate-850 rounded-xl border border-slate-200/80 dark:border-slate-800/80 shadow-2xs">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
-                Taxa de Confirmação
+            <div className="min-w-0 p-3 sm:p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 block leading-snug">
+                Taxa de confirmação
               </span>
-              <span className="text-xl sm:text-2xl font-black text-indigo-600 dark:text-indigo-400 block mt-0.5">
+              <span className="text-2xl font-extrabold text-blue-700 dark:text-blue-300 block mt-1 tabular-nums">
                 {engagementTotals.taxaConfirmacao}%
               </span>
-              <span className="text-[10px] text-slate-400 block mt-0.5">De {engagementTotals.totalEscalas} escalas</span>
+              <span className="text-xs text-slate-600 dark:text-slate-300 block mt-0.5 tabular-nums">
+                De {engagementTotals.totalEscalas} escalas
+              </span>
             </div>
 
-            <div className="p-3.5 bg-slate-50 dark:bg-slate-850 rounded-xl border border-slate-200/80 dark:border-slate-800/80 shadow-2xs">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
-                Status Geral
+            <div className="min-w-0 p-3 sm:p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 block leading-snug">
+                Status geral
               </span>
-              <span className="text-sm font-bold text-slate-800 dark:text-slate-200 block truncate mt-1.5">
-                {engagementTotals.totalPresencas > 0 ? 'Equipe Ativa' : 'Aguardando Escalas'}
+              <span className="text-sm font-bold text-slate-800 dark:text-slate-100 block mt-2">
+                {engagementTotals.totalPresencas > 0 ? 'Equipe ativa' : 'Aguardando escalas'}
               </span>
-              <span className="text-[10px] text-slate-400 block mt-0.5">Assiduidade geral</span>
+              <span className="text-xs text-slate-600 dark:text-slate-300 block mt-0.5">Assiduidade geral</span>
             </div>
           </div>
 
-          {/* Chart Content Area */}
           {engagementLoading ? (
-            <div className="py-12 flex flex-col items-center justify-center text-xs text-slate-400">
-              <div className="w-7 h-7 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mb-3" />
+            <div className="py-8 sm:py-10 flex flex-col items-center justify-center text-xs text-slate-600 dark:text-slate-300">
+              <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mb-2" />
               <span>Consolidando métricas em tempo real...</span>
             </div>
           ) : engagementError ? (
@@ -1423,30 +1722,30 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               {engagementError}
             </div>
           ) : engagementTotals.totalPresencas === 0 && engagementTotals.totalLeituras === 0 ? (
-            <div className="py-10 px-4 text-center rounded-xl bg-slate-50/50 dark:bg-slate-850/50 border border-dashed border-slate-200 dark:border-slate-800 space-y-1.5">
-              <BarChart2 size={26} className="mx-auto text-slate-400 mb-1 opacity-60" />
-              <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <div className="py-6 sm:py-8 px-4 text-center rounded-xl bg-slate-50/60 dark:bg-slate-800/30 border border-dashed border-slate-200 dark:border-slate-800 space-y-1.5">
+              <BarChart2 size={24} className="mx-auto text-slate-500 dark:text-slate-400 opacity-80" />
+              <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                 Nenhum registro de presença ou leitura nos últimos 30 dias
               </p>
-              <p className="text-[11px] text-slate-400 dark:text-slate-500 max-w-sm mx-auto">
-                Conforme a equipe registrar presenças e leituras nos devocionais, o gráfico interativo será atualizado automaticamente.
+              <p className="text-xs text-slate-600 dark:text-slate-300 max-w-sm mx-auto leading-relaxed">
+                Conforme a equipe registrar presenças e leituras nos devocionais, o gráfico será atualizado automaticamente.
               </p>
             </div>
           ) : (
-            <div className="pt-2">
-              <div className="h-64 sm:h-72 w-full">
+            <div className="pt-1 sm:pt-2 min-w-0">
+              <div className="h-56 sm:h-72 w-full min-w-0">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={engagementData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" opacity={0.15} vertical={false} />
                     <XAxis
                       dataKey="periodo"
-                      tick={{ fontSize: 11, fill: '#64748b' }}
+                      tick={{ fontSize: 12, fill: '#64748b' }}
                       axisLine={{ stroke: '#cbd5e1' }}
                       tickLine={false}
                     />
                     <YAxis
                       allowDecimals={false}
-                      tick={{ fontSize: 11, fill: '#64748b' }}
+                      tick={{ fontSize: 12, fill: '#64748b' }}
                       axisLine={{ stroke: '#cbd5e1' }}
                       tickLine={false}
                     />
@@ -1457,10 +1756,9 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                         borderRadius: '10px',
                         color: '#f8fafc',
                         fontSize: '12px',
-                        boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.4)',
                       }}
                     />
-                    <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }} />
+                    <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
                     <Bar
                       dataKey="presencas"
                       name="Presenças Confirmadas"
@@ -1470,291 +1768,31 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                     <Bar
                       dataKey="leituras"
                       name="Leituras de Devocionais"
-                      fill="#10b981"
+                      fill="#06b6d4"
                       radius={[4, 4, 0, 0]}
                     />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <p className="text-[10px] text-right text-slate-400 mt-2">
-                * Dados consolidados a partir dos registros locais (últimos 30 dias).
-              </p>
             </div>
           )}
         </section>
       )}
 
-      {/* Unread Notifications Banner (if any) */}
-      {unreadCount > 0 && (
-        <div className="bg-blue-500/10 dark:bg-blue-500/10 border border-blue-500/20 rounded-2xl p-4 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-              <Bell size={18} />
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                Você tem {unreadCount} {unreadCount === 1 ? 'nova notificação' : 'novas notificações'}
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Consulte avisos recentes e atualizações de escalas do ministério.
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => onNavigate('announcements')}
-            className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg transition-colors shrink-0 shadow-xs cursor-pointer"
-          >
-            Ver Avisos
-          </button>
-        </div>
-      )}
-
-      {/* Main Grid: Next Event & Monthly Announcements */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Next Event Card (2 cols) */}
-        <div className="lg:col-span-2 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Calendar className="text-blue-600 dark:text-blue-400" size={18} />
-              <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                Próximo Culto / Ensaio
-              </h2>
-            </div>
-            <button
-              onClick={() => onNavigate('schedules')}
-              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 flex items-center gap-1 cursor-pointer"
-            >
-              <span>Ver todas as escalas</span>
-              <ArrowRight size={13} />
-            </button>
-          </div>
-
-          {loading ? (
-            <div className="bg-white dark:bg-[#0c1322] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-8 text-center text-slate-400">
-              <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-              Carregando próximo evento...
-            </div>
-          ) : nextEvent ? (
-            <div className="bg-white dark:bg-[#0c1322] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 shadow-2xs p-5 sm:p-6 space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                <div>
-                  <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 mb-2">
-                    {nextEvent.type}
-                  </span>
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                    {nextEvent.title}
-                  </h3>
-                  <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
-                    <span className="flex items-center gap-1 font-medium text-slate-800 dark:text-slate-200">
-                      <Calendar size={13} className="text-blue-600 dark:text-blue-400" />
-                      {formatDatePtBr(nextEvent.date)} às {nextEvent.startTime}
-                      {nextEvent.endTime ? ` até ${nextEvent.endTime}` : ''}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <MapPin size={13} className="text-slate-400" />
-                      {nextEvent.location}
-                    </span>
-                  </div>
-                  {nextEvent.rehearsalTimes && (
-                    <div className="mt-2 flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-300 bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/20 inline-flex">
-                      <Clock size={13} />
-                      <span><strong>Ensaio:</strong> {nextEvent.rehearsalTimes}</span>
-                    </div>
-                  )}
-                </div>
-
-                <button
-                  onClick={() => onNavigate('schedules')}
-                  className="px-3.5 py-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-lg transition-colors self-start cursor-pointer"
-                >
-                  Ver Escala Completa
-                </button>
-              </div>
-
-              {nextEvent.notes && (
-                <div className="bg-slate-50 dark:bg-slate-850 rounded-xl p-3 text-xs text-slate-600 dark:text-slate-300 border border-slate-100 dark:border-slate-800">
-                  <strong className="text-slate-700 dark:text-slate-200 font-semibold">Orientações:</strong> {nextEvent.notes}
-                </div>
-              )}
-
-              {/* User Schedule Status Section */}
-              <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
-                <div className="bg-slate-50/80 dark:bg-slate-850 rounded-xl p-4 border border-slate-200/80 dark:border-slate-800/80">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                      <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
-                        Sua Atribuição Neste Evento
-                      </span>
-                      {userSchedule ? (
-                        <div className="mt-1 flex items-center gap-2">
-                          <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                            Função: {userSchedule.roleName}
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
-                              userSchedule.status === 'Confirmado'
-                                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
-                                : userSchedule.status === 'Indisponível'
-                                ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
-                                : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
-                            }`}
-                          >
-                            {userSchedule.status}
-                          </span>
-                        </div>
-                      ) : (
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                          Você não está escalado para este evento, mas pode registrar sua disponibilidade abaixo.
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Quick Confirmation or Availability Buttons */}
-                    {userSchedule ? (
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={actionLoading || userSchedule.status === 'Confirmado'}
-                          onClick={() => handleConfirmSchedule(userSchedule)}
-                          className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
-                        >
-                          <CheckCircle2 size={13} />
-                          <span>Confirmar</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={actionLoading}
-                          onClick={() => setSwapModalOpen(true)}
-                          className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
-                        >
-                          <RefreshCw size={13} />
-                          <span>Pedir Troca</span>
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs text-slate-500 dark:text-slate-400 mr-1">Disponibilidade:</span>
-                        <button
-                          type="button"
-                          disabled={actionLoading}
-                          onClick={() => handleSetAvailability('Disponível')}
-                          className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                            userAvailability === 'Disponível'
-                              ? 'bg-emerald-600 text-white shadow-xs'
-                              : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100'
-                          }`}
-                        >
-                          Disponível
-                        </button>
-                        <button
-                          type="button"
-                          disabled={actionLoading}
-                          onClick={() => handleSetAvailability('Indisponível')}
-                          className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                            userAvailability === 'Indisponível'
-                              ? 'bg-rose-600 text-white shadow-xs'
-                              : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100'
-                          }`}
-                        >
-                          Indisponível
-                        </button>
-                        <button
-                          type="button"
-                          disabled={actionLoading}
-                          onClick={() => handleSetAvailability('Não tenho certeza')}
-                          className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                            userAvailability === 'Não tenho certeza'
-                              ? 'bg-amber-600 text-white shadow-xs'
-                              : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100'
-                          }`}
-                        >
-                          Dúvida
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="bg-white dark:bg-[#0c1322] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-8 text-center text-slate-500 dark:text-slate-400">
-              Nenhum culto agendado para os próximos dias.
-            </div>
-          )}
-        </div>
-
-        {/* Monthly Announcements (1 col) */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Clock className="text-blue-600 dark:text-blue-400" size={18} />
-              <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                Avisos do Mês
-              </h2>
-            </div>
-            <button
-              onClick={() => onNavigate('announcements')}
-              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 flex items-center gap-1 cursor-pointer"
-            >
-              <span>Ver todos</span>
-              <ArrowRight size={13} />
-            </button>
-          </div>
-
-          <div className="space-y-2.5">
-            {recentAnnouncements.length === 0 ? (
-              <div className="bg-white dark:bg-[#0c1322] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-6 text-center text-xs text-slate-400">
-                Nenhum aviso publicado para este mês.
-              </div>
-            ) : (
-              recentAnnouncements.map((ann) => (
-                <div
-                  key={ann.id}
-                  className="bg-white dark:bg-[#0c1322] rounded-xl border border-slate-200/80 dark:border-slate-800/80 p-4 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700 transition-all space-y-2"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
-                        ann.importance === 'Urgente'
-                          ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
-                          : ann.importance === 'Importante'
-                          ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
-                          : 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20'
-                      }`}
-                    >
-                      {ann.importance}
-                    </span>
-                    <span className="text-[11px] text-slate-400 font-medium">
-                      {ann.referenceMonth}
-                    </span>
-                  </div>
-                  <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                    {ann.title}
-                  </h4>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed">
-                    {ann.description}
-                  </p>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      </div>
-
       {/* Modal: Aniversariantes do Mês */}
       {birthdayModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#0c1322] rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200/80 dark:border-slate-800/80 animate-in fade-in zoom-in-95 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white dark:bg-[#0c1322] rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl border border-slate-200/80 dark:border-slate-800/80 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-pink-500/10 text-pink-600 dark:text-pink-400 border border-pink-500/20 flex items-center justify-center shadow-2xs">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-cyan-300 border border-blue-500/20 flex items-center justify-center shrink-0">
                   <Cake size={20} />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                     Aniversariantes da Equipe
                   </h3>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 capitalize">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 capitalize">
                     Mês de {new Date().toLocaleString('pt-BR', { month: 'long' })}
                   </p>
                 </div>
@@ -1762,26 +1800,25 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               <button
                 type="button"
                 onClick={() => setBirthdayModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 cursor-pointer"
+                aria-label="Fechar modal"
+                className="text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 p-2 -mr-1 cursor-pointer shrink-0"
               >
                 <XCircle size={18} />
               </button>
             </div>
 
-            {/* Celebratory Banner */}
-            <div className="mt-4 p-3.5 rounded-xl bg-pink-500/10 border border-pink-500/20 text-xs text-pink-900 dark:text-pink-200 flex items-start gap-3">
-              <PartyPopper size={18} className="text-pink-600 dark:text-pink-400 shrink-0 mt-0.5" />
+            <div className="mt-4 p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs text-slate-800 dark:text-slate-200 flex items-start gap-3">
+              <PartyPopper size={18} className="text-blue-600 dark:text-cyan-300 shrink-0 mt-0.5" />
               <div>
-                <p className="font-semibold text-pink-800 dark:text-pink-300">Celebração & Gratidão por mais um ano de vida!</p>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                <p className="font-semibold">Celebração & Gratidão por mais um ano de vida!</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
                   <em>"Ensina-nos a contar os nossos dias para que o nosso coração alcance sabedoria." (Salmos 90:12)</em>
                 </p>
               </div>
             </div>
 
-            {/* List of birthday members */}
             <div className="mt-4 space-y-2.5">
-              <h4 className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              <h4 className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                 Membros Aniversariantes deste Mês
               </h4>
 
@@ -1791,7 +1828,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                   if (!m.birthDate) return false;
                   const parts = m.birthDate.split(/[-/]/);
                   if (parts.length === 3) {
-                    const month = parts[0].length === 4 ? parseInt(parts[1], 10) : parseInt(parts[1], 10);
+                    const month = parseInt(parts[1], 10);
                     return month === currentMonthNum;
                   }
                   if (parts.length === 2) {
@@ -1802,12 +1839,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
 
                 if (bList.length === 0) {
                   return (
-                    <div className="p-6 text-center rounded-xl bg-slate-50 dark:bg-slate-850 border border-dashed border-slate-200 dark:border-slate-800">
-                      <Gift size={22} className="mx-auto text-pink-400 mb-2" />
-                      <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    <div className="p-5 sm:p-6 text-center rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-200 dark:border-slate-800">
+                      <Gift size={22} className="mx-auto text-blue-500 mb-2" />
+                      <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                         Nenhum aniversariante cadastrado neste mês
                       </p>
-                      <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 max-w-xs mx-auto">
+                      <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 max-w-xs mx-auto leading-relaxed">
                         Registre sua data de nascimento abaixo para que a equipe possa celebrar com você!
                       </p>
                     </div>
@@ -1823,19 +1860,19 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                       return (
                         <div key={m.uid} className="py-2.5 flex items-center justify-between gap-3">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-8 h-8 rounded-full bg-pink-500/10 text-pink-600 dark:text-pink-400 font-bold text-xs flex items-center justify-center shrink-0 border border-pink-500/20">
+                            <div className="w-8 h-8 rounded-full bg-blue-500/10 text-blue-600 dark:text-cyan-300 font-bold text-xs flex items-center justify-center shrink-0 tabular-nums">
                               {day}
                             </div>
                             <div className="min-w-0">
                               <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
                                 {m.displayName}
                               </p>
-                              <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                              <p className="text-xs text-slate-600 dark:text-slate-300 truncate">
                                 {m.musicalRoles?.join(', ') || 'Voluntário(a)'}
                               </p>
                             </div>
                           </div>
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-pink-500/10 text-pink-600 dark:text-pink-400 border border-pink-500/20 shrink-0">
+                          <span className="text-xs font-semibold text-blue-600 dark:text-cyan-300 shrink-0 tabular-nums">
                             Dia {day}
                           </span>
                         </div>
@@ -1846,10 +1883,9 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               })()}
             </div>
 
-            {/* Quick Birthday Form for Logged Member */}
             <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800">
               <h4 className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-1.5">
-                <Gift size={13} className="text-pink-600 dark:text-pink-400" />
+                <Gift size={13} className="text-blue-600 dark:text-cyan-300" />
                 <span>Minha Data de Aniversário</span>
               </h4>
 
@@ -1858,12 +1894,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                   type="date"
                   value={myBirthDateInput}
                   onChange={(e) => setMyBirthDateInput(e.target.value)}
-                  className="flex-1 px-3 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
+                  className="w-full min-w-0 flex-1 min-h-[40px] px-3 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
                 />
                 <button
                   type="submit"
                   disabled={savingBirthDate || !myBirthDateInput}
-                  className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
+                  className="min-h-[40px] px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   {savingBirthDate ? 'Salvando...' : 'Salvar Data'}
                 </button>
@@ -1891,15 +1927,15 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
       )}
 
       {/* Modal: Solicitar Troca de Escala */}
-      {swapModalOpen && upcomingVolunteerSchedule && upcomingVolunteerEvent && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#0c1322] rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200/80 dark:border-slate-800/80 animate-in fade-in zoom-in-95">
+      {swapModalOpen && spotlightSchedule && swapTargetEvent && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white dark:bg-[#0c1322] rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-2xl border border-slate-200/80 dark:border-slate-800/80">
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <RefreshCw size={16} className="text-amber-500" />
+              <RefreshCw size={16} className="text-amber-500 shrink-0" />
               <span>Solicitar Troca de Escala</span>
             </h3>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-              Culto: <strong>{upcomingVolunteerEvent.title}</strong> em {formatDatePtBr(upcomingVolunteerEvent.date)} ({upcomingVolunteerSchedule.roleName}).
+            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+              Culto: <strong>{swapTargetEvent.title}</strong> em {formatDatePtBr(swapTargetEvent.date)} ({spotlightSchedule.roleName}).
             </p>
 
             <form onSubmit={handleRequestSwap} className="mt-4 space-y-3 text-xs">
@@ -1917,18 +1953,18 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                 />
               </div>
 
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setSwapModalOpen(false)}
-                  className="px-3.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold cursor-pointer"
+                  className="min-h-[40px] px-3.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={actionLoading || !swapReason.trim()}
-                  className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold shadow-xs disabled:opacity-50 cursor-pointer"
+                  className="min-h-[40px] px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold disabled:opacity-50 cursor-pointer"
                 >
                   Confirmar Solicitação
                 </button>
