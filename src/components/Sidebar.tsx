@@ -90,17 +90,17 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab, onClo
             onClick={() => onSelectTab('home')}
             className="flex items-center gap-2.5 text-left group focus:outline-hidden cursor-pointer"
           >
-            <div className="w-8 h-8 rounded-lg bg-blue-600/20 border border-blue-500/30 flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform overflow-hidden p-1">
+            <div className="w-10 h-8 rounded-lg bg-[#010f37] border border-sky-400/25 flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform overflow-hidden p-1 shrink-0">
               <img
-                src="/assets/Logotipo_MAVN_Music_com_Cruz_e__gua_38ae1743.png"
-                alt="Logo MAVN Music"
+                src="/assets/music-connect-mark-dark.png"
+                alt="Logo MUSIC CONNECT"
                 className="w-full h-full object-contain"
               />
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="font-bold text-sm text-white tracking-tight">MAVN MUSIC</span>
-                <span className="text-sm font-bold text-cyan-300">CONNECT</span>
+                <span className="font-bold text-sm text-white tracking-tight">MUSIC</span>
+                <span className="text-sm font-bold text-sky-300 tracking-wide">CONNECT</span>
               </div>
               <p className="text-[10px] text-slate-400 font-medium leading-none mt-0.5">
                 Ministério de Louvor

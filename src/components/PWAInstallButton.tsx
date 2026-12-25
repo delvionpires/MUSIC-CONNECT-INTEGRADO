@@ -36,7 +36,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           onClick={handleInstallClick}
           disabled={isInstalling}
           className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-500 text-white shadow-xs transition-colors cursor-pointer active:scale-[0.98] ${className}`}
-          title="Instalar o MAVN Music Connect no seu dispositivo"
+          title="Instalar o MUSIC CONNECT no seu dispositivo"
         >
           <Download size={13} className={isInstalling ? 'animate-bounce' : ''} />
           <span>Instalar App</span>
@@ -52,7 +52,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               <Smartphone size={22} className="text-blue-400" />
             </div>
             <div>
-              <h4 className="text-sm font-bold text-slate-100">Instale o MAVN Music Connect</h4>
+              <h4 className="text-sm font-bold text-slate-100">Instale o MUSIC CONNECT</h4>
               <p className="text-xs text-slate-400">
                 Acesse escalas, repertórios e cifras offline direto da sua tela inicial.
               </p>
@@ -120,7 +120,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
               <div className="mt-4 space-y-3 text-xs text-slate-600 dark:text-slate-300">
                 <p>
-                  No Safari do iOS, siga estes 2 passos simples para instalar o MAVN Music Connect como aplicativo nativo:
+                  No Safari do iOS, siga estes 2 passos simples para instalar o MUSIC CONNECT como aplicativo nativo:
                 </p>
 
                 <div className="p-3 bg-slate-50 dark:bg-slate-900/80 rounded-xl border border-slate-200/80 dark:border-slate-800 space-y-2">

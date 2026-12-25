@@ -81,16 +81,16 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [unavailabilityModalOpen, setUnavailabilityModalOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
 
-  const activeInfo = TAB_LABELS[currentTab] || { title: 'MAVN Music', section: 'Ministério' };
+  const activeInfo = TAB_LABELS[currentTab] || { title: 'MUSIC CONNECT', section: 'Ministério' };
 
   return (
     <>
       {/* Header Container: Sticky top command bar */}
       <header className="workspace-header sticky top-0 z-20 print:hidden">
-        <div className="w-full px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-14 sm:h-16">
+        <div className="w-full px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between gap-2 h-14 sm:h-16">
             {/* Left: Breadcrumbs & Back Navigation */}
-            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
               <button
                 type="button"
                 className="workspace-menu-button workspace-menu-trigger"
@@ -106,21 +106,26 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <Menu size={21} />
               </button>
               {/* Marca e atalho para o início */}
-              <div className="flex md:hidden items-center gap-2">
+              <div className="flex md:hidden items-center min-w-0">
                 <button
                   type="button"
                   onClick={() => onSelectTab('home')}
-                  className="flex items-center gap-2 text-left"
+                  className="flex items-center gap-1.5 min-[375px]:gap-2 text-left min-w-0 cursor-pointer"
                 >
-                  <div className="w-7 h-7 rounded-lg bg-blue-600/20 border border-blue-500/30 flex items-center justify-center p-0.5 overflow-hidden">
+                  <div className="w-8 h-6 min-[375px]:w-9 min-[375px]:h-7 flex items-center justify-center shrink-0 overflow-hidden">
                     <img
-                      src="/assets/Logotipo_MAVN_Music_com_Cruz_e__gua_38ae1743.png"
-                      alt="Logo MAVN Music"
-                      className="w-full h-full object-contain"
+                      src="/assets/music-connect-mark-light.png"
+                      alt="Logo MUSIC CONNECT"
+                      className="w-full h-full object-contain dark:hidden"
+                    />
+                    <img
+                      src="/assets/music-connect-mark-dark.png"
+                      alt="Logo MUSIC CONNECT"
+                      className="w-full h-full object-contain hidden dark:block"
                     />
                   </div>
-                  <span className="font-bold text-xs text-slate-900 dark:text-white tracking-tight">
-                    MAVN MUSIC
+                  <span className="font-bold text-[11px] min-[375px]:text-xs tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
+                    MUSIC <span className="text-sky-600 dark:text-sky-300">CONNECT</span>
                   </span>
                 </button>
               </div>
@@ -129,9 +134,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="hidden md:flex items-center gap-2 text-xs">
                 <button
                   onClick={onGoHome}
-                  className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors font-medium cursor-pointer"
+                  className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors font-medium cursor-pointer whitespace-nowrap"
                 >
-                  MAVN
+                  MUSIC CONNECT
                 </button>
                 <span className="text-slate-300 dark:text-slate-700">/</span>
                 <span className="text-slate-400 font-medium">{activeInfo.section}</span>

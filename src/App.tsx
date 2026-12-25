@@ -151,7 +151,7 @@ function MainApp({ controls }: { controls: React.ReactNode }) {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
             <div className="flex items-center gap-2">
               <span className="font-semibold text-slate-700 dark:text-slate-300">
-                MAVN Music Connect
+                MUSIC CONNECT
               </span>
               <span>•</span>
               <span>Ministério de Louvor & Adoração</span>
@@ -247,14 +247,21 @@ export default function App() {
   const access = (
     <div className="max-w-md mx-auto pt-10 px-5 text-center text-slate-900 dark:text-white">
       <img
-        width="112"
-        height="112"
-        className="mx-auto object-contain mb-4"
-        src="/assets/Logo_MAVN_Music_com_Cruz_e_A_gua__1__958857db.png"
-        alt="MAVN Music"
+        width="260"
+        height="158"
+        className="w-60 sm:w-68 h-auto mx-auto object-contain mb-5 dark:hidden"
+        src="/assets/music-connect-logo-light.png"
+        alt="MUSIC CONNECT"
       />
-      <h1 className="font-extrabold tracking-tight text-2xl mb-2">
-        MAVN MUSIC CONNECT
+      <img
+        width="260"
+        height="158"
+        className="w-60 sm:w-68 h-auto mx-auto object-contain mb-5 hidden dark:block"
+        src="/assets/music-connect-logo-dark.png"
+        alt="MUSIC CONNECT"
+      />
+      <h1 className="sr-only">
+        MUSIC CONNECT
       </h1>
       <p className="text-sm mb-4">
         Comunicação integrada, escalas ministeriais, repertórios de louvor e
